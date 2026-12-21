@@ -136,15 +136,23 @@ async function onPurchase() {
   const phone = document.getElementById('f-phone').value.trim();
   const grade = document.getElementById('f-grade').value.trim();
 
-  if (!name) { toast('请填写姓名'); return; }
   if (!selectedShipment) { toast('请先选择班次'); return; }
+  if (!name)                 { toast('请填写姓名'); return; }
+  if (name.length < 2)       { toast('姓名至少 2 个字'); return; }
+  if (!phone)                { toast('请填写手机号'); return; }
+  if (!/^\d{11}$/.test(phone)) { toast('手机号必须为 11 位数字'); return; }
+  if (!grade)                { toast('请填写年级/班级'); return; }
 
   // 家长代买
   const isProxy = document.getElementById('f-isProxy').checked;
   const proxyName  = isProxy ? document.getElementById('f-proxyName').value.trim() : '';
   const proxySid   = isProxy ? document.getElementById('f-proxySid').value.trim() : '';
   const proxyPhone = isProxy ? document.getElementById('f-proxyPhone').value.trim() : '';
-  if (isProxy && !proxyName) { toast('请填写实际乘车人姓名'); return; }
+  if (isProxy) {
+    if (!proxyName)                  { toast('请填写实际乘车人姓名'); return; }
+    if (!proxyPhone)                 { toast('请填写实际乘车人手机号'); return; }
+    if (!/^\d{11}$/.test(proxyPhone)){ toast('实际乘车人手机号必须为 11 位'); return; }
+  }
 
   try {
     const reg = createRegistry({
