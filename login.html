@@ -27,7 +27,7 @@
 
   <div class="form-row">
     <label>账号（11 位学号）</label>
-    <input id="f-login" placeholder="请输入 11 位账号" maxlength="11" inputmode="numeric" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('f-pwd').focus()">
+    <input id="f-login" type="tel" placeholder="请输入 11 位账号" maxlength="11" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('f-pwd').focus()">
   </div>
   <div class="form-row">
     <label>密码</label>
@@ -42,10 +42,34 @@
   </div>
 </div>
 
-<script type="module">
-  import { login, seedDefaultData } from './js/storage.js';
-  seedDefaultData();
+<!-- 兼容兜底：老浏览器/微信内置浏览器若不支持 ES Module，用直读本地存储的方式登录 -->
+<script>
+  function fallbackLogin() {
+    var id  = document.getElementById('f-login').value.trim();
+    var pwd = document.getElementById('f-pwd').value.trim();
+    if (!id || !pwd) { alert('请填写账号和密码'); return; }
+    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字'); return; }
+    var data = null;
+    try { data = JSON.parse(localStorage.getItem('school_bus_v3') || 'null'); } catch (e) {}
+    if (!data || !data.users || !data.users.length) {
+      alert('本机暂无账号数据，请刷新页面后重试');
+      return;
+    }
+    var u = data.users.filter(function (x) { return x.login === id && x.password === pwd; })[0];
+    if (!u) { alert('账号或密码错误'); return; }
+    var session = { id: u.id, login: u.login, role: u.role, name: u.name, studentId: u.studentId, ts: Date.now() };
+    sessionStorage.setItem('school_bus_session', JSON.stringify(session));
+    location.href = (u.role === 'admin' || u.role === 'superadmin') ? 'admin.html' : 'index.html';
+  }
+  window.addEventListener('load', function () {
+    if (typeof window.doLogin !== 'function') { window.doLogin = fallbackLogin; }
+  });
+</script>
 
+<script type="module">
+  import { login, seedDefaultData } from './js/storage.js?v=3';
+
+  // 先定义登录函数，再做数据初始化，避免初始化异常导致按钮失效
   window.doLogin = function() {
     const id  = document.getElementById('f-login').value.trim();
     const pwd = document.getElementById('f-pwd').value.trim();
@@ -58,6 +82,8 @@
     const target = (r.user.role === 'admin' || r.user.role === 'superadmin') ? 'admin.html' : 'index.html';
     location.href = target;
   };
+
+  try { seedDefaultData(); } catch (e) { console.warn('seed failed', e); }
 </script>
 </body>
 </html>
