@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>校园班车 · 购票</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">🚌 校园班车购票</div>
+  <div class="sub">学校 → 乳山站 / 乳山南站</div>
+  <a href="notifications.html" class="msg-bell" id="msg-bell" title="消息中心">🔔<span class="msg-badge" id="msg-badge" style="display:none;">0</span></a>
+</div>
+
+<div class="page-body">
+
+  <!-- ===== 步骤1: 选班次 ===== -->
+  <div id="step-select" class="card">
+    <h3>选择班次</h3>
+    <div id="shipment-list"></div>
+  </div>
+
+  <!-- ===== 步骤2: 填写信息 ===== -->
+  <div id="step-form" class="card" style="display:none;">
+    <h3>填写乘车人信息</h3>
+    <div class="form-row">
+      <label>学号 *</label>
+      <input id="f-studentId" placeholder="自动填充" readonly style="background:#f3f4f6;">
+    </div>
+    <div class="form-row">
+      <label>姓名 *</label>
+      <input id="f-name" placeholder="自动填充">
+    </div>
+    <div class="form-row">
+      <label>手机号</label>
+      <input id="f-phone" placeholder="方便通知（可选）">
+    </div>
+    <div class="form-row">
+      <label>年级/班级</label>
+      <input id="f-grade" placeholder="如 高一3班">
+    </div>
+
+    <!-- 家长代买 -->
+    <div class="form-row" style="background:#fef3c7;padding:10px;border-radius:8px;">
+      <label style="display:flex;align-items:center;cursor:pointer;gap:6px;font-weight:normal;">
+        <input type="checkbox" id="f-isProxy" style="width:18px;height:18px;" onchange="document.getElementById('proxy-fields').style.display=this.checked?'block':'none'">
+        <span>👨‍👩‍👧 为家人/他人代买</span>
+      </label>
+    </div>
+    <div id="proxy-fields" style="display:none;background:#fafafa;padding:12px;border-radius:8px;margin-bottom:12px;">
+      <div class="form-row">
+        <label>实际乘车人姓名 *</label>
+        <input id="f-proxyName" placeholder="如 张三">
+      </div>
+      <div class="form-row">
+        <label>实际乘车人学号</label>
+        <input id="f-proxySid" placeholder="如 2024001（可选）">
+      </div>
+      <div class="form-row">
+        <label>实际乘车人手机</label>
+        <input id="f-proxyPhone" placeholder="方便联系（可选）">
+      </div>
+    </div>
+
+    <button id="btn-purchase" class="btn btn-primary btn-block">立即购票</button>
+    <button id="btn-back" class="btn btn-ghost btn-block" style="margin-top:8px;">返回选择班次</button>
+  </div>
+
+  <!-- ===== 步骤3: 支付完成 + 乘车码 ===== -->
+  <div id="step-ticket" class="card" style="display:none;">
+    <h3>乘车凭证</h3>
+    <div class="qr-wrap">
+      <div id="qrcode"></div>
+      <div class="qr-ticket-info" id="ticket-info"></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button id="btn-save" class="btn btn-ghost" style="flex:1;" onclick="saveTicket()">保存/打印票据</button>
+      <button id="btn-again" class="btn btn-primary" style="flex:1;" onclick="goHome()">再购一张</button>
+    </div>
+    <div style="margin-top:14px;padding:10px;background:#fef3c7;border-radius:8px;font-size:12px;color:#92400e;">
+      ⚠️ 请上车前打开此码，司机扫码核验后乘车。二维码每 30 秒自动刷新，防止截图冒用。
+    </div>
+  </div>
+
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module" src="js/storage.js"></script>
+<script type="module" src="js/pay.js"></script>
+<script type="module" src="js/student.js"></script>
+</body>
+</html>
