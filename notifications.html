@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>消息中心 · 校园班车</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .msg-item { background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.05);position:relative;cursor:pointer; }
+    .msg-item.unread { border-left:3px solid #ff6b35; background:#fffbf7; }
+    .msg-item .head { display:flex;justify-content:space-between;align-items:center;margin-bottom:6px; }
+    .msg-item .type { font-size:11px;padding:2px 8px;border-radius:4px;font-weight:600; }
+    .msg-item .type.system   { background:#e5e7eb;color:#374151; }
+    .msg-item .type.order    { background:#dbeafe;color:#1e40af; }
+    .msg-item .type.pay      { background:#dcfce7;color:#065f46; }
+    .msg-item .type.ride     { background:#fef3c7;color:#92400e; }
+    .msg-item .type.refund   { background:#fee2e2;color:#991b1b; }
+    .msg-item .type.reminder { background:#fce7f3;color:#9f1239; }
+    .msg-item .type.admin    { background:#ede9fe;color:#5b21b6; }
+    .msg-item .time { font-size:11px;color:#9ca3af; }
+    .msg-item .title { font-weight:600;font-size:15px;color:#1f2937;margin-bottom:4px; }
+    .msg-item .body  { font-size:13px;color:#6b7280;line-height:1.6; }
+    .msg-item .dot { position:absolute;top:14px;right:14px;width:8px;height:8px;background:#ef4444;border-radius:50%; }
+    .msg-actions { display:flex;gap:8px;margin-bottom:14px; }
+    .empty-box { text-align:center;padding:60px 20px;color:#9ca3af; }
+    .empty-box .ico { font-size:48px;margin-bottom:12px; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">🔔 消息中心</div>
+  <div class="sub">订单通知 / 支付通知 / 发车提醒 / 系统消息</div>
+</div>
+
+<div class="page-body">
+  <div class="msg-actions">
+    <button class="btn btn-ghost" style="flex:1;" onclick="markAll()">全部已读</button>
+    <button class="btn btn-ghost" style="flex:1;" onclick="goBack()">返回</button>
+  </div>
+  <div id="msg-list"></div>
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module">
+  import { seedDefaultData, getCurrentUser, listMessages, markMessageRead, markAllRead, getUnreadCount } from './js/storage.js';
+  import { guardPage, renderTabbar } from './js/auth.js';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    seedDefaultData();
+    if (!guardPage('student')) return;
+    renderTabbar('index');
+    renderMessages();
+  });
+
+  function renderMessages() {
+    const u = getCurrentUser();
+    const list = listMessages(u.id);
+    const box = document.getElementById('msg-list');
+    if (list.length === 0) {
+      box.innerHTML = '<div class="empty-box"><div class="ico">📭</div><div>暂无消息</div></div>';
+      return;
+    }
+    const typeText = { system: '系统', order: '订单', pay: '支付', ride: '乘车', refund: '退票', reminder: '提醒', admin: '通知' };
+    box.innerHTML = list.map(m => `
+      <div class="msg-item ${m.read ? '' : 'unread'}" onclick="openMsg('${m.id}', '${m.link || ''}')">
+        ${m.read ? '' : '<div class="dot"></div>'}
+        <div class="head">
+          <span class="type ${m.type}">${typeText[m.type] || '消息'}</span>
+          <span class="time">${formatTime(m.createdAt)}</span>
+        </div>
+        <div class="title">${esc(m.title)}</div>
+        <div class="body">${esc(m.body)}</div>
+      </div>
+    `).join('');
+  }
+
+  window.openMsg = function(id, link) {
+    markMessageRead(id);
+    if (link) { location.href = link; return; }
+    renderMessages();
+  };
+
+  window.markAll = function() {
+    const u = getCurrentUser();
+    markAllRead(u.id);
+    renderMessages();
+  };
+
+  window.goBack = function() { history.back(); };
+
+  function formatTime(ts) {
+    const d = new Date(ts);
+    const now = new Date();
+    const diff = now - d;
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff/60000) + ' 分钟前';
+    if (diff < 86400000) return Math.floor(diff/3600000) + ' 小时前';
+    if (d.toDateString() === now.toDateString()) return '今天 ' + d.toTimeString().slice(0,5);
+    return `${d.getMonth()+1}/${d.getDate()} ${d.toTimeString().slice(0,5)}`;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
