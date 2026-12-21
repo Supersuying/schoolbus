@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>意见反馈 · 校园班车</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .fb-card { background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05); }
+    .fb-card .head { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
+    .fb-card .cat { font-size:11px;padding:3px 8px;background:#f0f9ff;color:#0369a1;border-radius:4px; }
+    .fb-card .content { font-size:14px;color:#1f2937;line-height:1.6;margin:8px 0; }
+    .fb-card .meta { font-size:12px;color:#9ca3af; }
+    .fb-card .reply { background:#f0f9ff;border-left:3px solid #0369a1;padding:10px 12px;border-radius:6px;margin-top:10px; }
+    .fb-card .reply .label { font-size:11px;color:#0369a1;font-weight:600;margin-bottom:4px; }
+    .fb-card .reply .text { font-size:13px;color:#1f2937;line-height:1.6; }
+    .badge-pending { background:#fef3c7;color:#92400e; }
+    .badge-replied { background:#dcfce7;color:#065f46; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">💬 意见反馈</div>
+  <div class="sub">提交建议，管理员会尽快回复</div>
+</div>
+
+<div class="page-body">
+
+  <!-- 提交反馈 -->
+  <div class="card">
+    <h3>✍️ 提交新反馈</h3>
+    <div class="form-row">
+      <label>反馈类型</label>
+      <select id="fb-cat">
+        <option value="service">服务态度</option>
+        <option value="vehicle">车辆状况</option>
+        <option value="schedule">班次时间</option>
+        <option value="app">系统功能</option>
+        <option value="other">其他建议</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>反馈内容 *</label>
+      <textarea id="fb-content" rows="4" placeholder="详细描述您遇到的问题或建议…" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
+    </div>
+    <div class="form-row">
+      <label>联系方式（可选）</label>
+      <input id="fb-contact" placeholder="手机号 / 微信号，便于管理员回访">
+    </div>
+    <button class="btn btn-primary btn-block" onclick="submitFb()">提交反馈</button>
+  </div>
+
+  <!-- 我的反馈 -->
+  <div class="card">
+    <h3>📋 我的反馈记录</h3>
+    <div id="fb-list"></div>
+  </div>
+
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module">
+  import { seedDefaultData, getCurrentUser, createFeedback, listFeedback } from './js/storage.js';
+  import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    seedDefaultData();
+    if (!guardPage('student')) return;
+    attachUserBar('.page-body');
+    renderTabbar('feedback');
+    render();
+  });
+
+  function render() {
+    const u = getCurrentUser();
+    const list = listFeedback({ userId: u.id });
+    const box = document.getElementById('fb-list');
+    if (list.length === 0) {
+      box.innerHTML = '<div class="empty"><div class="ico">💬</div>暂无反馈记录</div>';
+      return;
+    }
+    const catMap = { service:'服务态度', vehicle:'车辆状况', schedule:'班次时间', app:'系统功能', other:'其他' };
+    box.innerHTML = list.map(f => `
+      <div class="fb-card">
+        <div class="head">
+          <span class="cat">${catMap[f.category] || '其他'}</span>
+          <span class="badge ${f.status === 'pending' ? 'badge-pending' : 'badge-replied'}">${f.status === 'pending' ? '待回复' : '已回复'}</span>
+        </div>
+        <div class="content">${esc(f.content)}</div>
+        <div class="meta">🕒 ${new Date(f.createdAt).toLocaleString()}</div>
+        ${f.reply ? `
+          <div class="reply">
+            <div class="label">💬 管理员回复</div>
+            <div class="text">${esc(f.reply)}</div>
+          </div>
+        ` : ''}
+      </div>
+    `).join('');
+  }
+
+  window.submitFb = function() {
+    const cat     = document.getElementById('fb-cat').value;
+    const content = document.getElementById('fb-content').value.trim();
+    const contact = document.getElementById('fb-contact').value.trim();
+
+    if (!content) { toast('请填写反馈内容'); return; }
+
+    const r = createFeedback({ category: cat, content, contact });
+    if (!r.ok) { toast(r.reason); return; }
+    toast('反馈已提交，感谢建议！');
+    document.getElementById('fb-content').value = '';
+    document.getElementById('fb-contact').value = '';
+    setTimeout(render, 500);
+  };
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
