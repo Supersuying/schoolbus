@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>校园班车 · 登录</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%); }
+    .login-card { width: 100%; max-width: 360px; background: #fff; border-radius: 20px; padding: 32px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+    .login-card .logo { text-align: center; font-size: 36px; margin-bottom: 8px; }
+    .login-card h1 { text-align: center; font-size: 20px; margin: 0 0 4px; color: #1f2937; }
+    .login-card .subtitle { text-align: center; color: #9ca3af; font-size: 13px; margin-bottom: 24px; }
+    .login-btn { width: 100%; padding: 12px; background: #ff6b35; color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+    .login-btn:active { background: #e55a2b; }
+    .link-row { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
+    .link-row a { color: #ff6b35; text-decoration: none; font-weight: 600; }
+    .link-row a.plain { color: #6b7280; font-weight: normal; }
+  </style>
+</head>
+<body class="login-wrap">
+
+<div class="login-card">
+  <div class="logo">🚌</div>
+  <h1>校园班车系统</h1>
+  <div class="subtitle">山东外事职业大学 · 学校 → 乳山站 / 乳山南站</div>
+
+  <div class="form-row">
+    <label>账号（11 位学号）</label>
+    <input id="f-login" placeholder="请输入 11 位账号" maxlength="11" inputmode="numeric" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('f-pwd').focus()">
+  </div>
+  <div class="form-row">
+    <label>密码</label>
+    <input id="f-pwd" type="password" placeholder="8~16 位密码" maxlength="16" autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin()">
+  </div>
+
+  <button class="login-btn" onclick="doLogin()">登 录</button>
+
+  <div class="link-row">
+    <a href="forgot-password.html" class="plain">忘记密码？</a>
+    <a href="register.html">立即注册 →</a>
+  </div>
+</div>
+
+<script type="module">
+  import { login, seedDefaultData } from './js/storage.js';
+  seedDefaultData();
+
+  window.doLogin = function() {
+    const id  = document.getElementById('f-login').value.trim();
+    const pwd = document.getElementById('f-pwd').value.trim();
+    if (!id || !pwd) { alert('请填写账号和密码'); return; }
+    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字'); return; }
+    const r = login(id, pwd);
+    if (!r.ok) { alert(r.reason); return; }
+
+    // 按角色自动跳转
+    const target = (r.user.role === 'admin' || r.user.role === 'superadmin') ? 'admin.html' : 'index.html';
+    location.href = target;
+  };
+</script>
+</body>
+</html>
