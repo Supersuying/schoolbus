@@ -16,6 +16,8 @@
 }
 
 * { box-sizing: border-box; }
+/* 强制浅色渲染，避免微信/iOS 深色模式把白底文字反色成白色导致“输入看不见” */
+:root { color-scheme: light; }
 html, body {
   margin: 0; padding: 0;
   background: var(--bg);
@@ -102,7 +104,21 @@ html, body {
   border-radius: 8px;
   font-size: 15px;
   background: #fff;
+  background-color: #fff;
+  color: #1f2937;
+  -webkit-text-fill-color: #1f2937;
+  caret-color: #ff6b35;
   transition: border-color .15s;
+}
+.form-row textarea {
+  color: #1f2937;
+  -webkit-text-fill-color: #1f2937;
+  background-color: #fff;
+  caret-color: #ff6b35;
+}
+.form-row input::placeholder, .form-row textarea::placeholder {
+  color: #9ca3af;
+  -webkit-text-fill-color: #9ca3af;
 }
 .form-row input:focus, .form-row select:focus {
   outline: none;
