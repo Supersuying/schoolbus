@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="light">
+  <meta name="format-detection" content="telephone=no">
   <title>校园班车 · 登录</title>
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=5">
   <style>
     .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%); }
     .login-card { width: 100%; max-width: 360px; background: #fff; border-radius: 20px; padding: 32px 24px; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
@@ -16,6 +18,35 @@
     .link-row { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
     .link-row a { color: #ff6b35; text-decoration: none; font-weight: 600; }
     .link-row a.plain { color: #6b7280; font-weight: normal; }
+
+    /* 输入框强制可读：不受深色模式/浏览器自动反色影响 */
+    #f-login, #f-pwd {
+      display: block;
+      width: 100%;
+      height: 46px;
+      line-height: 24px;
+      padding: 11px 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 16px !important;
+      color: #111111 !important;
+      -webkit-text-fill-color: #111111 !important;
+      background: #ffffff !important;
+      background-color: #ffffff !important;
+      opacity: 1 !important;
+      caret-color: #ff6b35;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    #f-login::placeholder, #f-pwd::placeholder {
+      color: #9ca3af !important;
+      -webkit-text-fill-color: #9ca3af !important;
+    }
+    #f-login:focus, #f-pwd:focus {
+      outline: none; border-color: #ff6b35; box-shadow: 0 0 0 3px rgba(255,107,53,.12);
+    }
+    .counter { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+    .counter b { color: #ff6b35; }
   </style>
 </head>
 <body class="login-wrap">
@@ -26,15 +57,21 @@
   <div class="subtitle">山东外事职业大学 · 学校 → 乳山站 / 乳山南站</div>
 
   <div class="form-row">
-    <label>账号（11 位学号）</label>
-    <input id="f-login" type="tel" placeholder="请输入 11 位账号" maxlength="11" autocomplete="username" onkeydown="if(event.key==='Enter') document.getElementById('f-pwd').focus()">
-  </div>
-  <div class="form-row">
-    <label>密码</label>
-    <input id="f-pwd" type="password" placeholder="8~16 位密码" maxlength="16" autocomplete="current-password" onkeydown="if(event.key==='Enter') doLogin()">
+    <label for="f-login">账号（11 位学号）</label>
+    <input id="f-login" name="bus-account" type="text" placeholder="请输入 11 位账号"
+           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+           oninput="updateCount()" onkeyup="updateCount()" onchange="updateCount()">
+    <div class="counter">已输入 <b id="cnt-login">0</b> / 11 位</div>
   </div>
 
-  <button class="login-btn" onclick="doLogin()">登 录</button>
+  <div class="form-row">
+    <label for="f-pwd">密码</label>
+    <input id="f-pwd" name="bus-password" type="password" placeholder="8~16 位密码"
+           autocomplete="off" oninput="updatePwdCount()" onkeyup="updatePwdCount()" onchange="updatePwdCount()">
+    <div class="counter">已输入 <b id="cnt-pwd">0</b> 位</div>
+  </div>
+
+  <button class="login-btn" id="login-btn" onclick="doLogin()">登 录</button>
 
   <div class="link-row">
     <a href="forgot-password.html" class="plain">忘记密码？</a>
@@ -42,13 +79,34 @@
   </div>
 </div>
 
-<!-- 兼容兜底：老浏览器/微信内置浏览器若不支持 ES Module，用直读本地存储的方式登录 -->
+<!-- 计数与取值（不依赖模块，保证一定可用） -->
 <script>
+  function getVal(id) {
+    var el = document.getElementById(id);
+    return el ? String(el.value || '') : '';
+  }
+  function updateCount() {
+    var n = getVal('f-login').replace(/\s/g, '').length;
+    var el = document.getElementById('cnt-login');
+    if (el) el.textContent = n;
+  }
+  function updatePwdCount() {
+    var n = getVal('f-pwd').length;
+    var el = document.getElementById('cnt-pwd');
+    if (el) el.textContent = n;
+  }
+  window.updateCount = updateCount;
+  window.updatePwdCount = updatePwdCount;
+  document.addEventListener('DOMContentLoaded', function () {
+    updateCount(); updatePwdCount();
+  });
+
+  // 兜底登录：不依赖 ES Module，直接读本地存储
   function fallbackLogin() {
-    var id  = document.getElementById('f-login').value.trim();
-    var pwd = document.getElementById('f-pwd').value.trim();
+    var id  = getVal('f-login').replace(/\s/g, '');
+    var pwd = getVal('f-pwd');
     if (!id || !pwd) { alert('请填写账号和密码'); return; }
-    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字'); return; }
+    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字，当前 ' + id.length + ' 位'); return; }
     var data = null;
     try { data = JSON.parse(localStorage.getItem('school_bus_v3') || 'null'); } catch (e) {}
     if (!data || !data.users || !data.users.length) {
@@ -67,18 +125,15 @@
 </script>
 
 <script type="module">
-  import { login, seedDefaultData } from './js/storage.js?v=3';
+  import { login, seedDefaultData } from './js/storage.js?v=5';
 
-  // 先定义登录函数，再做数据初始化，避免初始化异常导致按钮失效
   window.doLogin = function() {
-    const id  = document.getElementById('f-login').value.trim();
-    const pwd = document.getElementById('f-pwd').value.trim();
+    const id  = document.getElementById('f-login').value.replace(/\s/g, '');
+    const pwd = document.getElementById('f-pwd').value;
     if (!id || !pwd) { alert('请填写账号和密码'); return; }
-    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字'); return; }
+    if (!/^\d{11}$/.test(id)) { alert('账号必须为 11 位数字，当前 ' + id.length + ' 位'); return; }
     const r = login(id, pwd);
     if (!r.ok) { alert(r.reason); return; }
-
-    // 按角色自动跳转
     const target = (r.user.role === 'admin' || r.user.role === 'superadmin') ? 'admin.html' : 'index.html';
     location.href = target;
   };
