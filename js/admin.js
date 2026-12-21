@@ -28,8 +28,6 @@ import {
   removeCampus,
   listRefunds,
   resolveRefund,
-  listCarpools,
-  resolveCarpool,
   listFeedback,
   replyFeedback,
   listLostFound,
@@ -62,7 +60,6 @@ function renderAll() {
   renderShipments();
   renderRegistries();
   renderRefunds();
-  renderCarpools();
   renderFeedback();
   renderLostFound();
   renderReviews();
@@ -570,47 +567,6 @@ function approveRefund(refundId, approve) {
   renderStats();
 }
 
-// ========== 拼车审批 ==========
-function renderCarpools() {
-  const list = listCarpools();
-  const box = document.getElementById('carpools-admin');
-  const cnt = document.getElementById('carpool-count');
-  if (!box) return;
-  const pending = list.filter(c => c.status === 'pending').length;
-  if (cnt) cnt.textContent = pending > 0 ? `（${pending} 待审批）` : '';
-  if (list.length === 0) {
-    box.innerHTML = '<div class="empty"><div class="ico">🚗</div>暂无拼车申请</div>';
-    return;
-  }
-  const statusMap = { pending:{text:'待审核',cls:'badge-pending'}, approved:{text:'已通过',cls:'badge-paid'}, rejected:{text:'已拒绝',cls:'badge-cancelled'}, closed:{text:'已结束',cls:'badge-departed'} };
-  box.innerHTML = `<div style="overflow-x:auto;"><table><thead><tr><th>申请人</th><th>路线</th><th>出发时间</th><th>座位</th><th>状态</th><th>操作</th></tr></thead><tbody>
-    ${list.map(c => {
-      const st = statusMap[c.status] || statusMap.pending;
-      return `<tr>
-        <td>${esc(c.studentName)}<div style="font-size:11px;color:#9ca3af;">${esc(c.studentId)}</div></td>
-        <td style="font-size:12px;">${esc(c.from)} → ${esc(c.to)}</td>
-        <td style="font-size:12px;">${esc(c.departTime)}</td>
-        <td>${c.seats}</td>
-        <td><span class="badge ${st.cls}">${st.text}</span></td>
-        <td>
-          ${c.status === 'pending' ? `
-            <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px;color:#10b981;" onclick="approveCarpool('${c.id}',true)">通过</button>
-            <button class="btn btn-ghost" style="padding:3px 8px;font-size:11px;color:#ef4444;" onclick="approveCarpool('${c.id}',false)">拒绝</button>
-          ` : '<span style="color:#9ca3af;font-size:11px;">-</span>'}
-        </td>
-      </tr>`;
-    }).join('')}
-  </tbody></table></div>`;
-}
-
-function approveCarpool(id, approve) {
-  const note = prompt(approve ? '通过备注（可选）：' : '拒绝原因（可选）：') || '';
-  const r = resolveCarpool(id, approve, note);
-  if (!r.ok) { alert(r.reason); return; }
-  toast(approve ? '已通过' : '已拒绝');
-  renderCarpools();
-}
-
 // ========== 意见反馈 ==========
 function renderFeedback() {
   const list = listFeedback();
@@ -743,7 +699,6 @@ window.removeCampusAction  = removeCampusAction;
 window.exportBackup        = exportBackup;
 window.importBackup        = importBackup;
 window.approveRefund       = approveRefund;
-window.approveCarpool      = approveCarpool;
 window.replyFb             = replyFb;
 window.markResolved        = markResolved;
 window.deleteLf            = deleteLf;
