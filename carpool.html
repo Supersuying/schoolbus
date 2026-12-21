@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>拼车/包车 · 校园班车</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .cp-card { background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05); }
+    .cp-card .head { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
+    .cp-card .route { font-size:16px;font-weight:600;color:#1f2937; }
+    .cp-card .meta { font-size:13px;color:#6b7280;line-height:1.8; }
+    .cp-card .note { font-size:13px;color:#374151;background:#fafafa;padding:8px 10px;border-radius:6px;margin-top:8px; }
+    .badge-pending  { background:#fef3c7;color:#92400e; }
+    .badge-approved { background:#dcfce7;color:#065f46; }
+    .badge-rejected { background:#fee2e2;color:#991b1b; }
+    .badge-closed   { background:#e5e7eb;color:#374151; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">🚗 拼车 / 包车</div>
+  <div class="sub">非寒暑假期间的灵活出行需求</div>
+</div>
+
+<div class="page-body">
+
+  <!-- 发起拼车 -->
+  <div class="card">
+    <h3>➕ 发起拼车需求</h3>
+    <div class="form-row">
+      <label>出发地 *</label>
+      <input id="c-from" placeholder="如 学校南门">
+    </div>
+    <div class="form-row">
+      <label>目的地 *</label>
+      <input id="c-to" placeholder="如 威海北站">
+    </div>
+    <div class="form-row">
+      <label>期望出发时间 *</label>
+      <input id="c-time" placeholder="如 2026-12-25 09:00">
+    </div>
+    <div class="form-row">
+      <label>需要座位数</label>
+      <input id="c-seats" type="number" value="1" min="1" max="45">
+    </div>
+    <div class="form-row">
+      <label>联系电话</label>
+      <input id="c-phone" placeholder="便于管理员/车主联系">
+    </div>
+    <div class="form-row">
+      <label>备注说明</label>
+      <textarea id="c-note" rows="2" placeholder="如 希望拼车同行、可接受价格范围等" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="submitCarpool()">提交拼车申请</button>
+    <div style="margin-top:10px;font-size:12px;color:#9ca3af;text-align:center;">提交后由管理员审核，通过后会通知您</div>
+  </div>
+
+  <!-- 我的拼车记录 -->
+  <div class="card">
+    <h3>📋 我的拼车记录</h3>
+    <div id="my-carpools"></div>
+  </div>
+
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module">
+  import { seedDefaultData, getCurrentUser, createCarpool, listCarpools } from './js/storage.js';
+  import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    seedDefaultData();
+    if (!guardPage('student')) return;
+    attachUserBar('.page-body');
+    renderTabbar('carpool');
+    render();
+  });
+
+  function render() {
+    const u = getCurrentUser();
+    const list = listCarpools({ userId: u.id });
+    const box = document.getElementById('my-carpools');
+    if (list.length === 0) {
+      box.innerHTML = '<div class="empty"><div class="ico">🚗</div>暂无拼车记录</div>';
+      return;
+    }
+    const statusMap = {
+      pending:  { text: '待审核', cls: 'badge-pending' },
+      approved: { text: '已通过', cls: 'badge-approved' },
+      rejected: { text: '已拒绝', cls: 'badge-rejected' },
+      closed:   { text: '已结束', cls: 'badge-closed' },
+    };
+    box.innerHTML = list.map(c => {
+      const st = statusMap[c.status] || statusMap.pending;
+      return `
+        <div class="cp-card">
+          <div class="head">
+            <div class="route">${esc(c.from)} → ${esc(c.to)}</div>
+            <span class="badge ${st.cls}">${st.text}</span>
+          </div>
+          <div class="meta">
+            <div>⏰ ${esc(c.departTime)} · 🪑 ${c.seats} 座</div>
+            <div>📞 ${esc(c.phone) || '未填写'} · 🕒 ${new Date(c.createdAt).toLocaleString()}</div>
+          </div>
+          ${c.note ? `<div class="note">📝 ${esc(c.note)}</div>` : ''}
+          ${c.adminNote ? `<div class="note" style="background:#f0f9ff;">💬 管理员备注：${esc(c.adminNote)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.submitCarpool = function() {
+    const from  = document.getElementById('c-from').value.trim();
+    const to    = document.getElementById('c-to').value.trim();
+    const time  = document.getElementById('c-time').value.trim();
+    const seats = document.getElementById('c-seats').value;
+    const phone = document.getElementById('c-phone').value.trim();
+    const note  = document.getElementById('c-note').value.trim();
+
+    if (!from || !to || !time) { toast('请填写出发地、目的地、出发时间'); return; }
+
+    const r = createCarpool({ from, to, departTime: time, seats, phone, note });
+    if (!r.ok) { toast(r.reason); return; }
+    toast('拼车申请已提交');
+    document.getElementById('c-from').value = '';
+    document.getElementById('c-to').value = '';
+    document.getElementById('c-time').value = '';
+    document.getElementById('c-note').value = '';
+    setTimeout(render, 500);
+  };
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+  function esc(s) {
+    return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
