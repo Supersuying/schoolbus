@@ -3,65 +3,59 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>失物招领 · 校园班车</title>
+  <title>遗落物品登记 · 校园班车</title>
   <link rel="stylesheet" href="css/style.css">
   <style>
-    .kind-tabs { display:flex;background:#f3f4f6;border-radius:10px;padding:4px;margin-bottom:14px; }
-    .kind-tabs button { flex:1;padding:8px;border:none;border-radius:8px;font-size:13px;background:transparent;color:#6b7280;cursor:pointer; }
-    .kind-tabs button.active { background:#fff;color:#ff6b35;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08); }
     .lf-card { background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.05);border-left:3px solid #ff6b35; }
-    .lf-card.found { border-left-color:#10b981; }
     .lf-card .head { display:flex;justify-content:space-between;align-items:center;margin-bottom:8px; }
     .lf-card .title { font-size:15px;font-weight:600;color:#1f2937; }
     .lf-card .desc { font-size:13px;color:#6b7280;line-height:1.6;margin-bottom:8px; }
     .lf-card .meta { font-size:12px;color:#9ca3af; }
-    .lf-card.resolved { opacity:.6; }
+    .lf-card.done { border-left-color:#10b981; opacity:.75; }
     .badge-open     { background:#fef3c7;color:#92400e; }
     .badge-resolved { background:#dcfce7;color:#065f46; }
+    .note { background:#f0f9ff;border-radius:8px;padding:10px;font-size:12px;color:#0369a1;line-height:1.7;margin-bottom:14px; }
   </style>
 </head>
 <body>
 
 <div class="topbar">
-  <div class="title">🔍 失物招领</div>
-  <div class="sub">班车上丢失/拾获物品登记</div>
+  <div class="title">🔍 遗落物品登记</div>
+  <div class="sub">东西落在班车上了？登记后由车队协助查找</div>
 </div>
 
 <div class="page-body">
 
-  <!-- 发布 -->
   <div class="card">
-    <h3>➕ 发布信息</h3>
-    <div class="kind-tabs">
-      <button id="kind-lost"  class="active" onclick="switchKind('lost')">😢 我丢了东西</button>
-      <button id="kind-found" onclick="switchKind('found')">🎁 我捡到东西</button>
+    <h3>➕ 登记遗落物品</h3>
+    <div class="note">
+      💡 请尽量写清 <b>哪一趟车、坐在哪、物品特征</b>，车队会按这些信息去车上查找。
     </div>
     <div class="form-row">
-      <label>物品名称 *</label>
-      <input id="lf-title" placeholder="如 黑色书包 / 蓝色雨伞">
+      <label>物品名称 <span style="color:#ef4444;">*</span></label>
+      <input id="lf-title" placeholder="如 黑色书包 / 蓝色雨伞 / 充电宝">
     </div>
     <div class="form-row">
-      <label>详细描述</label>
-      <textarea id="lf-desc" rows="2" placeholder="颜色、品牌、特征等" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
+      <label>物品特征</label>
+      <textarea id="lf-desc" rows="2" placeholder="颜色、品牌、有无贴纸等" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
     </div>
     <div class="form-row">
-      <label>丢失/拾获地点</label>
-      <input id="lf-location" placeholder="如 07:30 乳山站班次 第3排">
+      <label>乘坐的班次 <span style="color:#ef4444;">*</span></label>
+      <input id="lf-location" placeholder="如 7:30 乳山站班次 第3排靠窗">
     </div>
     <div class="form-row">
-      <label>时间</label>
+      <label>乘车日期 <span style="color:#ef4444;">*</span></label>
       <input id="lf-time" placeholder="如 2026-12-20 上午">
     </div>
     <div class="form-row">
-      <label>联系方式 *</label>
-      <input id="lf-phone" placeholder="手机号或微信号">
+      <label>联系方式 <span style="color:#ef4444;">*</span></label>
+      <input id="lf-phone" placeholder="11 位手机号，找到后联系你" type="tel" maxlength="11">
     </div>
-    <button class="btn btn-primary btn-block" onclick="submitLf()">发布</button>
+    <button class="btn btn-primary btn-block" onclick="submitLf()">提交登记</button>
   </div>
 
-  <!-- 列表 -->
   <div class="card">
-    <h3>📋 全部信息</h3>
+    <h3>📋 登记记录</h3>
     <div id="lf-list"></div>
   </div>
 
@@ -73,8 +67,6 @@
   import { seedDefaultData, getCurrentUser, createLostFound, listLostFound } from './js/storage.js';
   import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
 
-  let currentKind = 'lost';
-
   document.addEventListener('DOMContentLoaded', () => {
     seedDefaultData();
     if (!guardPage('student')) return;
@@ -83,30 +75,24 @@
     render();
   });
 
-  window.switchKind = function(kind) {
-    currentKind = kind;
-    document.getElementById('kind-lost').classList.toggle('active', kind === 'lost');
-    document.getElementById('kind-found').classList.toggle('active', kind === 'found');
-  };
-
   function render() {
     const list = listLostFound();
     const box = document.getElementById('lf-list');
     if (list.length === 0) {
-      box.innerHTML = '<div class="empty"><div class="ico">🔍</div>暂无信息</div>';
+      box.innerHTML = '<div class="empty"><div class="ico">🔍</div>暂无登记记录</div>';
       return;
     }
     box.innerHTML = list.map(l => `
-      <div class="lf-card ${l.kind} ${l.status === 'resolved' ? 'resolved' : ''}">
+      <div class="lf-card ${l.status === 'resolved' ? 'done' : ''}">
         <div class="head">
-          <div class="title">${l.kind === 'lost' ? '😢' : '🎁'} ${esc(l.title)}</div>
-          <span class="badge ${l.status === 'open' ? 'badge-open' : 'badge-resolved'}">${l.status === 'open' ? '寻找中' : '已解决'}</span>
+          <div class="title">${esc(l.title)}</div>
+          <span class="badge ${l.status === 'open' ? 'badge-open' : 'badge-resolved'}">${l.status === 'open' ? '查找中' : '已找到'}</span>
         </div>
         ${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}
         <div class="meta">
-          <div>📍 ${esc(l.location) || '未填写'} · 🕒 ${esc(l.happenedAt) || '未填写'}</div>
+          <div>🚌 ${esc(l.location) || '未填写'} · 📅 ${esc(l.happenedAt) || '未填写'}</div>
           <div>👤 ${esc(l.studentName)} · 📞 ${esc(l.contactPhone)}</div>
-          <div style="margin-top:4px;">发布于 ${new Date(l.createdAt).toLocaleString()}</div>
+          <div style="margin-top:4px;">登记于 ${new Date(l.createdAt).toLocaleString()}</div>
         </div>
       </div>
     `).join('');
@@ -119,14 +105,18 @@
     const time     = document.getElementById('lf-time').value.trim();
     const phone    = document.getElementById('lf-phone').value.trim();
 
-    if (!title || !phone) { toast('请填写物品名称和联系方式'); return; }
+    if (!title)    { toast('请填写物品名称'); return; }
+    if (!location) { toast('请填写乘坐的班次'); return; }
+    if (!time)     { toast('请填写乘车日期'); return; }
+    if (!phone)    { toast('请填写联系方式'); return; }
+    if (!/^\d{11}$/.test(phone)) { toast('请输入 11 位手机号'); return; }
 
     const r = createLostFound({
-      kind: currentKind, title, description: desc,
+      kind: 'lost', title, description: desc,
       location, happenedAt: time, contactPhone: phone,
     });
     if (!r.ok) { toast(r.reason); return; }
-    toast('发布成功');
+    toast('登记成功，车队会尽快查找');
     document.getElementById('lf-title').value = '';
     document.getElementById('lf-desc').value = '';
     document.getElementById('lf-location').value = '';
