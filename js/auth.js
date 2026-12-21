@@ -13,7 +13,7 @@ export function attachUserBar(containerSelector) {
   const u = getCurrentUser();
   if (!u) return null;
   const bar = document.createElement('div');
-  bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #eee;font-size:13px;position:sticky;top:70px;z-index:99;';
+  bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:10px 16px;background:#fff;border-bottom:1px solid #eee;font-size:13px;';
   bar.innerHTML = `
     <div>
       👋 你好，<b>${u.name}</b>
@@ -48,7 +48,6 @@ const TAB_MAP = {
   student: [
     { key: 'index',      href: 'index.html',    ico: '🎫', label: '购票' },
     { key: 'my-tickets', href: 'my-tickets.html', ico: '🎟️', label: '我的票据' },
-    { key: 'carpool',    href: 'carpool.html',    ico: '🚗', label: '拼车' },
     { key: 'lost-found', href: 'lost-found.html', ico: '🔍', label: '失物' },
     { key: 'feedback',   href: 'feedback.html',   ico: '💬', label: '反馈' },
   ],
