@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>扫码核销 · 管理员</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">📷 扫码核销</div>
+  <div class="sub">管理员检票 · 类似 12306</div>
+</div>
+
+<div class="page-body">
+
+  <div class="card">
+    <h3>对准学生的乘车码</h3>
+    <div style="text-align:center;color:#9ca3af;font-size:13px;margin-bottom:12px;">
+      管理员扫完会自动标记为"已乘车"
+    </div>
+    <div class="scan-frame">
+      <video id="camera" autoplay playsinline muted></video>
+      <div class="hint">二维码对准框内</div>
+    </div>
+    <div style="display:flex;gap:10px;">
+      <button id="btn-start" class="btn btn-primary" style="flex:1;">开启摄像头</button>
+      <button id="btn-stop"  class="btn btn-ghost"  style="flex:1;" disabled>关闭</button>
+    </div>
+    <div style="margin-top:10px;padding:10px;background:#f3f4f6;border-radius:8px;font-size:12px;color:#6b7280;">
+      手动核验：<input id="manual-id" placeholder="票据号" style="width:140px;padding:4px 8px;border:1px solid #ddd;border-radius:4px;margin:0 4px;font-size:13px;">
+      <button id="btn-manual" class="btn btn-accent" style="padding:5px 12px;font-size:13px;">核验并核销</button>
+    </div>
+  </div>
+
+  <div class="card" id="result-section" style="display:none;">
+    <div class="scan-result" id="result-box">
+      <div class="icon" id="r-icon">✅</div>
+      <h2 id="r-title">核验通过</h2>
+      <p id="r-sub">学生已缴费，可以上车</p>
+      <div id="r-detail" style="margin-top:18px;text-align:left;padding:12px;background:#fafafa;border-radius:8px;font-size:13px;color:#374151;"></div>
+    </div>
+    <button id="btn-again" class="btn btn-ghost btn-block" style="margin-top:12px;">继续扫下一个</button>
+  </div>
+
+  <div class="card">
+    <h3>今日已核销</h3>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="num" id="stat-used">0</div><div class="lbl">已核人数</div></div>
+      <div class="stat-box"><div class="num" id="stat-shipments">0</div><div class="lbl">班次数</div></div>
+    </div>
+  </div>
+
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module">
+  import {
+    seedDefaultData, verifyTicket, setRegistryStatus, getShipment,
+    getAllRegistries, listShipments,
+  } from './js/storage.js';
+  import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    seedDefaultData();
+    if (!guardPage('admin')) return;
+    attachUserBar('.page-body');
+    renderTabbar('admin-scan');
+
+    document.getElementById('btn-start').onclick  = startScan;
+    document.getElementById('btn-stop').onclick   = stopScan;
+    document.getElementById('btn-manual').onclick  = () => handleScan(document.getElementById('manual-id').value.trim().toUpperCase());
+    document.getElementById('manual-id').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleScan(e.target.value.trim().toUpperCase());
+    });
+    document.getElementById('btn-again').onclick = () => {
+      document.getElementById('result-section').style.display = 'none';
+      document.getElementById('manual-id').value = '';
+    };
+
+    refreshStats();
+  });
+
+  let stream = null, scanning = false, detector = null, lastResult = null;
+
+  async function startScan() {
+    if (!('BarcodeDetector' in window)) { toast('当前浏览器不支持自动扫码，请用手动输入票据号'); return; }
+    detector = new BarcodeDetector({ formats: ['qr_code'] });
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment', width: { ideal: 1280 } },
+      });
+      const v = document.getElementById('camera');
+      v.srcObject = stream; await v.play();
+      scanning = true;
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('btn-stop').disabled  = false;
+      loopDetect();
+    } catch (err) { toast('无法开启摄像头：' + err.message); }
+  }
+
+  function stopScan() {
+    scanning = false;
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-stop').disabled  = true;
+  }
+
+  async function loopDetect() {
+    const v = document.getElementById('camera');
+    while (scanning && v.readyState === 4) {
+      try {
+        const codes = await detector.detect(v);
+        if (codes && codes.length > 0) {
+          const id = (codes[0].rawValue || '').trim().toUpperCase();
+          if (id.startsWith('T')) { stopScan(); handleScan(id); break; }
+        }
+      } catch {}
+      await new Promise(r => setTimeout(r, 200));
+    }
+  }
+
+  function handleScan(ticketId) {
+    if (!ticketId) { toast('请输入票据号'); return; }
+    const r = verifyTicket(ticketId);
+    lastResult = r;
+    const section = document.getElementById('result-section');
+    const box = document.getElementById('result-box');
+    section.style.display = 'block';
+    section.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+    if (r.ok) {
+      // 自动核销（管理员扫完 = 确认上车）
+      setRegistryStatus(r.registry.id, 'used');
+      box.className = 'scan-result ok';
+      document.getElementById('r-icon').textContent = '✅';
+      document.getElementById('r-title').textContent = '核销成功';
+      document.getElementById('r-sub').textContent   = '已标记为"已乘车"';
+      const reg = r.registry, s = r.shipment;
+      document.getElementById('r-detail').innerHTML = `
+        <div><b>${reg.studentName}</b>  <span style="color:#9ca3af;">(${reg.studentId || '-'})</span></div>
+        <div style="margin-top:4px;">🚍 ${s.departTime.split(' ')[1]} → ${s.destination}</div>
+        <div>🔖 <span style="font-family:monospace;">${reg.id}</span></div>
+        <div style="color:#10b981;margin-top:6px;">✓ 已核销，座位释放</div>
+      `;
+    } else {
+      box.className = 'scan-result fail';
+      document.getElementById('r-icon').textContent = '❌';
+      document.getElementById('r-title').textContent = '核销失败';
+      document.getElementById('r-sub').textContent   = r.reason;
+      document.getElementById('r-detail').innerHTML   = `<div style="color:#9ca3af;">票号 ${ticketId}</div>`;
+    }
+    refreshStats();
+  }
+
+  function refreshStats() {
+    const today = new Date().toISOString().slice(0,10);
+    const usedList = getAllRegistries().filter(r => r.status === 'used' && r.usedAt
+      && new Date(r.usedAt).toISOString().slice(0,10) === today);
+    const shipmentIds = new Set(usedList.map(r => r.shipmentId));
+    document.getElementById('stat-used').textContent = usedList.length;
+    document.getElementById('stat-shipments').textContent = shipmentIds.size;
+  }
+
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+</script>
+</body>
+</html>
