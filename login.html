@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light">
   <meta name="format-detection" content="telephone=no">
   <title>校园班车 · 登录</title>
@@ -11,46 +11,43 @@
     html, body {
       margin: 0; padding: 0; min-height: 100%; background: #f5f6fa;
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: #1f2937; color-scheme: light;
+      color: #1f2937;
     }
     .wrap {
-      min-height: 100vh; padding: 18px 16px 24px;
-      background: linear-gradient(160deg, #ff6b35 0%, #f7931e 55%, #f5f6fa 55.1%, #f5f6fa 100%);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px; background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%);
     }
     .card {
-      max-width: 380px; margin: 0 auto; background: #fff; border-radius: 18px;
-      padding: 20px 18px 16px; box-shadow: 0 12px 40px rgba(0,0,0,.14);
+      width: 100%; max-width: 360px; background: #fff; border-radius: 20px;
+      padding: 30px 22px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.2);
     }
-    .logo { text-align: center; font-size: 34px; line-height: 1; margin-bottom: 6px; }
-    h1 { text-align: center; font-size: 19px; margin: 0 0 2px; color: #1f2937; }
-    .subtitle { text-align: center; color: #9ca3af; font-size: 12px; margin-bottom: 16px; }
+    .logo { text-align: center; font-size: 34px; line-height: 1; margin-bottom: 8px; }
+    h1 { text-align: center; font-size: 20px; margin: 0 0 4px; color: #1f2937; }
+    .subtitle { text-align: center; color: #9ca3af; font-size: 12px; margin-bottom: 22px; }
 
-    .field-label { font-size: 12px; color: #6b7280; margin: 0 0 6px 2px; }
-    .display {
-      display: flex; align-items: center; gap: 8px;
-      height: 52px; padding: 0 14px; border-radius: 12px;
-      border: 2px solid #e5e7eb; background: #fff; margin-bottom: 12px;
+    label { display: block; font-size: 12px; color: #6b7280; margin: 0 0 6px 2px; }
+    .inp {
+      width: 100%; height: 46px; padding: 10px 12px;
+      border: 1px solid #e5e7eb; border-radius: 10px;
+      font-size: 16px; font-family: inherit;
+      color: #111; background: #fff;
     }
-    .display.active { border-color: #ff6b35; box-shadow: 0 0 0 4px rgba(255,107,53,.12); }
-    .display .val { flex: 1; font-size: 22px; letter-spacing: 3px; color: #111; font-weight: 600; }
-    .display .val.ph { color: #c4c8cf; font-weight: 400; font-size: 15px; letter-spacing: 0; }
-    .display .tip { font-size: 11px; color: #ff6b35; white-space: nowrap; }
-
-    .keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
-    .key {
-      height: 48px; border: none; border-radius: 10px;
-      background: #f3f4f6; color: #111; font-size: 21px; font-weight: 600;
-      cursor: pointer; user-select: none; transition: background .1s;
+    .inp:focus { outline: none; border-color: #ff6b35; box-shadow: 0 0 0 3px rgba(255,107,53,.12); }
+    .field { margin-bottom: 14px; }
+    .pwd-wrap { position: relative; }
+    .eye {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      border: none; background: #f3f4f6; color: #4b5563;
+      font-size: 12px; padding: 5px 9px; border-radius: 6px; cursor: pointer;
     }
-    .key:active { background: #e5e7eb; transform: scale(.97); }
-    .key.fn { background: #eef2f7; font-size: 15px; font-weight: 500; color: #4b5563; }
+    .err { color: #ef4444; font-size: 12px; margin: -6px 0 8px 2px; min-height: 16px; }
 
     .login-btn {
-      width: 100%; height: 48px; margin-top: 14px; border: none; border-radius: 10px;
+      width: 100%; height: 48px; margin-top: 6px; border: none; border-radius: 10px;
       background: #ff6b35; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;
     }
     .login-btn:active { background: #e55a2b; }
-    .link-row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 13px; }
+    .link-row { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
     .link-row a { color: #ff6b35; text-decoration: none; font-weight: 600; }
     .link-row a.plain { color: #6b7280; font-weight: 400; }
   </style>
@@ -62,32 +59,21 @@
     <h1>校园班车系统</h1>
     <div class="subtitle">山东外事职业大学 · 学校 → 乳山站 / 乳山南站</div>
 
-    <div class="field-label">账号（11 位学号）</div>
-    <div class="display" id="acc-display" onclick="setMode('acc')">
-      <div class="val ph" id="acc-val">请输入 11 位账号</div>
-      <div class="tip" id="acc-tip">输入中</div>
+    <div class="field">
+      <label for="f-login">账号（11 位学号）</label>
+      <input class="inp" id="f-login" type="text" inputmode="numeric" placeholder="请输入 11 位账号"
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
     </div>
 
-    <div class="field-label">密码</div>
-    <div class="display" id="pwd-display" onclick="setMode('pwd')">
-      <div class="val ph" id="pwd-val">请输入 8~16 位密码</div>
-      <div class="tip" id="pwd-tip"></div>
+    <div class="field">
+      <label for="f-pwd">密码</label>
+      <div class="pwd-wrap">
+        <input class="inp" id="f-pwd" type="password" placeholder="8~16 位密码" autocomplete="off">
+        <button class="eye" id="eye-btn" onclick="togglePwd()">显示</button>
+      </div>
     </div>
 
-    <div class="keypad">
-      <button class="key" onclick="press('1')">1</button>
-      <button class="key" onclick="press('2')">2</button>
-      <button class="key" onclick="press('3')">3</button>
-      <button class="key" onclick="press('4')">4</button>
-      <button class="key" onclick="press('5')">5</button>
-      <button class="key" onclick="press('6')">6</button>
-      <button class="key" onclick="press('7')">7</button>
-      <button class="key" onclick="press('8')">8</button>
-      <button class="key" onclick="press('9')">9</button>
-      <button class="key fn" onclick="switchField()">切换</button>
-      <button class="key" onclick="press('0')">0</button>
-      <button class="key fn" onclick="backspace()">⌫</button>
-    </div>
+    <div class="err" id="err-tip"></div>
 
     <button class="login-btn" onclick="doLogin()">登 录</button>
 
@@ -99,118 +85,69 @@
 </div>
 
 <script>
-  var account = '';
-  var password = '';
-  var mode = 'acc';   // 'acc' | 'pwd'
-
-  function setMode(m) {
-    mode = m;
-    render();
+  function togglePwd() {
+    var p = document.getElementById('f-pwd');
+    var b = document.getElementById('eye-btn');
+    if (p.type === 'password') { p.type = 'text'; b.textContent = '隐藏'; }
+    else { p.type = 'password'; b.textContent = '显示'; }
   }
 
-  function switchField() {
-    mode = (mode === 'acc') ? 'pwd' : 'acc';
-    render();
+  function val(id) {
+    var el = document.getElementById(id);
+    return el ? String(el.value || '').replace(/\s/g, '') : '';
   }
 
-  function press(d) {
-    if (mode === 'acc') {
-      if (account.length >= 11) { mode = 'pwd'; render(); return; }
-      account += d;
-      if (account.length === 11) { mode = 'pwd'; }
-    } else {
-      if (password.length >= 16) return;
-      password += d;
-    }
-    render();
-  }
-
-  function backspace() {
-    if (mode === 'acc') {
-      if (account.length === 0) return;
-      account = account.slice(0, -1);
-    } else {
-      if (password.length === 0) { mode = 'acc'; render(); return; }
-      password = password.slice(0, -1);
-    }
-    render();
-  }
-
-  function render() {
-    var accVal = document.getElementById('acc-val');
-    var pwdVal = document.getElementById('pwd-val');
-    var accDisp = document.getElementById('acc-display');
-    var pwdDisp = document.getElementById('pwd-display');
-    var accTip = document.getElementById('acc-tip');
-    var pwdTip = document.getElementById('pwd-tip');
-
-    if (account) {
-      accVal.textContent = account;
-      accVal.className = 'val';
-    } else {
-      accVal.textContent = '请输入 11 位账号';
-      accVal.className = 'val ph';
-    }
-    accTip.textContent = account.length + ' / 11';
-
-    if (password) {
-      pwdVal.textContent = new Array(password.length + 1).join('●');
-      pwdVal.className = 'val';
-    } else {
-      pwdVal.textContent = '请输入 8~16 位密码';
-      pwdVal.className = 'val ph';
-    }
-    pwdTip.textContent = password.length ? (password.length + ' 位') : '';
-
-    accDisp.className = 'display' + (mode === 'acc' ? ' active' : '');
-    pwdDisp.className = 'display' + (mode === 'pwd' ? ' active' : '');
+  function showErr(msg) {
+    document.getElementById('err-tip').textContent = msg || '';
   }
 
   function doLogin() {
-    if (!/^\d{11}$/.test(account)) { alert('账号必须为 11 位数字，当前 ' + account.length + ' 位'); return; }
-    if (password.length < 8) { alert('密码至少 8 位'); return; }
+    showErr('');
+    var id = val('f-login');
+    var pwd = val('f-pwd');
+
+    if (!id)  { showErr('请输入账号'); return; }
+    if (!/^\d{11}$/.test(id)) { showErr('账号必须为 11 位数字，当前 ' + id.length + ' 位'); return; }
+    if (!pwd) { showErr('请输入密码'); return; }
+    if (pwd.length < 8) { showErr('密码至少 8 位'); return; }
 
     if (typeof window.__moduleLogin === 'function') {
-      var r = window.__moduleLogin(account, password);
-      if (!r.ok) { alert(r.reason); return; }
+      var r = window.__moduleLogin(id, pwd);
+      if (!r.ok) { showErr(r.reason || '账号或密码错误'); return; }
       location.href = (r.user.role === 'admin' || r.user.role === 'superadmin') ? 'admin.html' : 'index.html';
       return;
     }
-    fallbackLogin();
+    fallbackLogin(id, pwd);
   }
 
   // 兜底：不依赖 ES Module，直接读本地存储
-  function fallbackLogin() {
+  function fallbackLogin(id, pwd) {
     var data = null;
     try { data = JSON.parse(localStorage.getItem('school_bus_v3') || 'null'); } catch (e) {}
     if (!data || !data.users || !data.users.length) {
-      alert('本机暂无账号数据，请刷新页面后重试');
+      showErr('本机暂无账号数据，请刷新页面后重试');
       return;
     }
-    var u = data.users.filter(function (x) { return x.login === account && x.password === password; })[0];
-    if (!u) { alert('账号或密码错误'); return; }
+    var u = data.users.filter(function (x) { return x.login === id && x.password === pwd; })[0];
+    if (!u) { showErr('账号或密码错误'); return; }
     var session = { id: u.id, login: u.login, role: u.role, name: u.name, studentId: u.studentId, ts: Date.now() };
     sessionStorage.setItem('school_bus_session', JSON.stringify(session));
     location.href = (u.role === 'admin' || u.role === 'superadmin') ? 'admin.html' : 'index.html';
   }
 
-  // 电脑键盘也能用（数字键输入、退格、回车登录）
-  document.addEventListener('keydown', function (e) {
-    if (e.key >= '0' && e.key <= '9') { press(e.key); e.preventDefault(); }
-    else if (e.key === 'Backspace') { backspace(); }
-    else if (e.key === 'Tab') { switchField(); e.preventDefault(); }
-    else if (e.key === 'Enter') { doLogin(); }
+  // 回车登录
+  document.getElementById('f-login').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { document.getElementById('f-pwd').focus(); }
   });
-
-  render();
+  document.getElementById('f-pwd').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { doLogin(); }
+  });
 </script>
 
 <script type="module">
-  import { login, seedDefaultData } from './js/storage.js?v=6';
+  import { login, seedDefaultData } from './js/storage.js?v=7';
   window.__moduleLogin = login;
   try { seedDefaultData(); } catch (e) { console.warn('seed failed', e); }
-  // 若本机无账号数据，初始化后提示刷新
-  if (typeof window.__moduleLogin !== 'function') { window.__moduleLogin = null; }
 </script>
 </body>
 </html>
