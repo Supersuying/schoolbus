@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>我的票据</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .refund-badge { font-size:11px;padding:2px 6px;border-radius:4px;background:#fef3c7;color:#92400e;margin-left:6px; }
+    .rating-stars { display:flex;gap:6px;justify-content:center;margin:14px 0; }
+    .rating-stars .star { font-size:32px;cursor:pointer;transition:transform .15s; }
+    .rating-stars .star:hover { transform:scale(1.15); }
+    .rating-stars .star.active { color:#fbbf24; }
+    .rating-stars .star.inactive { color:#d1d5db; }
+    .tag-group { display:flex;flex-wrap:wrap;gap:6px;margin:10px 0; }
+    .tag-btn { padding:6px 12px;border:1px solid #e5e7eb;border-radius:16px;font-size:12px;cursor:pointer;background:#fff; }
+    .tag-btn.active { background:#ff6b35;color:#fff;border-color:#ff6b35; }
+    .review-tags { display:flex;flex-wrap:wrap;gap:4px;margin-top:6px; }
+    .review-tag { font-size:11px;padding:2px 8px;background:#f3f4f6;border-radius:8px;color:#6b7280; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="title">🎟️ 我的票据</div>
+  <div class="sub">已购买的所有班车记录</div>
+  <a href="notifications.html" class="msg-bell" title="消息中心">🔔<span class="msg-badge" id="msg-badge" style="display:none;">0</span></a>
+</div>
+
+<div class="page-body">
+  <div id="ticket-list"></div>
+</div>
+
+<div class="tabbar" id="dyn-tabbar"></div>
+
+<script type="module">
+  import {
+    seedDefaultData, getCurrentUser, getMyRegistries, getShipment,
+    requestRefund, listRefunds, submitReview, hasReviewed, getUnreadCount,
+  } from './js/storage.js';
+  import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
+  import QRCode from 'https://esm.sh/qrcode@1.5.3';
+
+  let list = [];
+  let refunds = [];
+
+  document.addEventListener('DOMContentLoaded', () => {
+    seedDefaultData();
+    if (!guardPage('student')) return;
+    attachUserBar('.page-body');
+    renderTabbar('my-tickets');
+    refreshBadge();
+    render();
+  });
+
+  function refreshBadge() {
+    const u = getCurrentUser();
+    const n = getUnreadCount(u.id);
+    const badge = document.getElementById('msg-badge');
+    if (n > 0) { badge.textContent = n > 99 ? '99+' : n; badge.style.display = 'block'; }
+  }
+
+  function render() {
+    const u = getCurrentUser();
+    list = getMyRegistries(u.id);
+    refunds = listRefunds({ userId: u.id });
+    const box = document.getElementById('ticket-list');
+
+    if (list.length === 0) {
+      box.innerHTML = `<div class="card"><div class="empty"><div class="ico">🎫</div>您还没有购买过票据<br><a href="index.html" style="color:#ff6b35;text-decoration:none;">→ 去购票</a></div></div>`;
+      return;
+    }
+
+    const statusBadge = {
+      pending:   '<span class="badge badge-pending">待缴费</span>',
+      paid:      '<span class="badge badge-paid">已缴费</span>',
+      cancelled: '<span class="badge badge-cancelled">已取消</span>',
+      used:      '<span class="badge badge-used">已乘车</span>',
+      refunded:  '<span class="badge badge-cancelled">已退票</span>',
+    };
+
+    box.innerHTML = list.map(r => {
+      const s = getShipment(r.shipmentId);
+      const canShowQr = r.status === 'paid';
+      const canRefund = r.status === 'paid';
+      const canReview = r.status === 'used' && !hasReviewed(r.id);
+      const reviewed  = r.status === 'used' && hasReviewed(r.id);
+      const refund    = refunds.find(f => f.registryId === r.id);
+
+      return `
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="font-weight:600;">🚍 ${s ? s.name : '班次已删除'}
+              ${refund && refund.status === 'pending'  ? '<span class="refund-badge">退票审核中</span>' : ''}
+              ${refund && refund.status === 'rejected' ? '<span class="refund-badge" style="background:#fee2e2;color:#991b1b;">退票被拒</span>' : ''}
+            </div>
+            ${statusBadge[r.status] || ''}
+          </div>
+          <div style="font-size:13px;color:#6b7280;line-height:1.8;">
+            <div>📅 ${s ? s.departTime : '—'}</div>
+            <div>💰 ¥${r.amount.toFixed(2)}</div>
+            <div>🔖 票号 <span style="font-family:monospace;">${r.id}</span></div>
+            ${r.isProxy ? `<div>👨‍👩‍👧 代买 · 实际乘车人: <b>${r.proxyName}</b>${r.proxySid ? ` (${r.proxySid})` : ''}</div>` : ''}
+          </div>
+          ${canShowQr ? `
+            <button class="btn btn-primary btn-block" style="margin-top:12px;" onclick="window.showTicket('${r.id}')">📱 出示乘车码</button>
+          ` : ''}
+          ${canRefund && (!refund || refund.status === 'rejected') ? `
+            <button class="btn btn-ghost btn-block" style="margin-top:8px;color:#ef4444;" onclick="window.openRefund('${r.id}')">↩️ 申请退票</button>
+          ` : ''}
+          ${canReview ? `
+            <button class="btn btn-primary btn-block" style="margin-top:8px;background:#fbbf24;border:none;" onclick="window.openReview('${r.id}')">⭐ 评价本次乘车</button>
+          ` : ''}
+          ${reviewed ? `
+            <div style="margin-top:8px;text-align:center;font-size:12px;color:#10b981;">✅ 已评价，感谢反馈</div>
+          ` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  // ========== 出示乘车码 ==========
+  window.showTicket = function(ticketId) {
+    const r = list.find(x => x.id === ticketId);
+    if (!r) return;
+    const s = getShipment(r.shipmentId);
+
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    mask.innerHTML = `
+      <div style="background:#fff;border-radius:16px;padding:24px;max-width:340px;width:92%;text-align:center;">
+        <div id="qr-box" style="margin:12px 0;"></div>
+        <div style="font-size:14px;color:#374151;line-height:1.8;text-align:left;padding:12px;background:#fafafa;border-radius:8px;">
+          <div><b>${r.isProxy ? r.proxyName : r.studentName}</b> <span style="color:#9ca3af;">(${r.isProxy ? (r.proxySid||'代买') : r.studentId})</span></div>
+          <div style="margin-top:4px;">🚍 ${s ? s.name : ''}</div>
+          <div>⏰ ${s ? s.departTime : ''}</div>
+          <div>🔖 <span style="font-family:monospace;">${r.id}</span></div>
+        </div>
+        <div style="color:#10b981;font-weight:600;margin:12px 0;">已缴费 · 可以上车</div>
+        <button class="btn btn-ghost btn-block" onclick="this.closest('div[style]').remove()" style="margin-top:8px;">关闭</button>
+      </div>
+    `;
+    document.body.appendChild(mask);
+
+    QRCode.toDataURL(ticketId, { width: 200, margin: 1 }).then(url => {
+      const img = document.createElement('img');
+      img.src = url; img.style.width = '200px';
+      document.getElementById('qr-box').appendChild(img);
+    });
+  };
+
+  // ========== 退票 ==========
+  window.openRefund = function(registryId) {
+    const r = list.find(x => x.id === registryId);
+    if (!r) return;
+    const s = getShipment(r.shipmentId);
+
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;';
+    mask.innerHTML = `
+      <div style="background:#fff;border-radius:16px;padding:24px;max-width:340px;width:92%;">
+        <div style="font-size:17px;font-weight:600;margin-bottom:14px;">↩️ 申请退票</div>
+        <div style="background:#fafafa;padding:12px;border-radius:8px;font-size:13px;margin-bottom:14px;">
+          <div>班次: ${s ? s.name : '—'}</div>
+          <div>发车: ${s ? s.departTime : '—'}</div>
+          <div>金额: <b style="color:#ff6b35;">¥${r.amount.toFixed(2)}</b></div>
+        </div>
+        <div class="form-row">
+          <label>退票原因</label>
+          <textarea id="refund-reason" rows="3" placeholder="如 行程有变 / 计划取消" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-ghost" style="flex:1;" onclick="this.closest('div[style]').remove()">取消</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="submitRefund('${registryId}')">提交申请</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+  };
+
+  window.submitRefund = function(registryId) {
+    const reason = document.getElementById('refund-reason').value.trim();
+    if (!reason) { alert('请填写退票原因'); return; }
+    const r = requestRefund(registryId, reason);
+    if (!r.ok) { alert(r.reason); return; }
+    document.querySelectorAll('div[style*="inset:0"]').forEach(el => el.remove());
+    toast('退票申请已提交，等待管理员审核');
+    setTimeout(render, 600);
+  };
+
+  // ========== 评价 ==========
+  let reviewRating = 5;
+  let reviewTags = [];
+  const TAG_OPTIONS = ['司机友好', '准时发车', '车辆整洁', '座位舒适', '安全可靠', '价格实惠', '需改进'];
+
+  window.openReview = function(registryId) {
+    reviewRating = 5;
+    reviewTags = [];
+    const r = list.find(x => x.id === registryId);
+    const s = getShipment(r.shipmentId);
+
+    const mask = document.createElement('div');
+    mask.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:center;justify-content:center;overflow-y:auto;';
+    mask.innerHTML = `
+      <div style="background:#fff;border-radius:16px;padding:24px;max-width:360px;width:92%;margin:20px;">
+        <div style="font-size:17px;font-weight:600;text-align:center;margin-bottom:4px;">⭐ 评价本次乘车</div>
+        <div style="text-align:center;color:#9ca3af;font-size:13px;margin-bottom:10px;">${s ? s.name : ''} · ${s ? s.departTime : ''}</div>
+        <div class="rating-stars" id="rating-stars"></div>
+        <div style="text-align:center;color:#6b7280;font-size:13px;margin-bottom:14px;" id="rating-text">非常满意</div>
+        <div class="form-row">
+          <label>选择标签（可多选）</label>
+          <div class="tag-group" id="tag-group"></div>
+        </div>
+        <div class="form-row">
+          <label>补充评价（可选）</label>
+          <textarea id="review-comment" rows="3" placeholder="说说本次乘车的感受…" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
+        </div>
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-ghost" style="flex:1;" onclick="this.closest('div[style]').remove()">取消</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="submitReviewAction('${registryId}')">提交评价</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(mask);
+
+    renderStars();
+    renderTagGroup();
+  };
+
+  function renderStars() {
+    const box = document.getElementById('rating-stars');
+    if (!box) return;
+    box.innerHTML = [1,2,3,4,5].map(n =>
+      `<span class="star ${n <= reviewRating ? 'active' : 'inactive'}" onclick="setRating(${n})">★</span>`
+    ).join('');
+    const texts = ['', '非常差', '较差', '一般', '满意', '非常满意'];
+    document.getElementById('rating-text').textContent = texts[reviewRating];
+  }
+
+  function renderTagGroup() {
+    const box = document.getElementById('tag-group');
+    if (!box) return;
+    box.innerHTML = TAG_OPTIONS.map(t =>
+      `<button type="button" class="tag-btn ${reviewTags.includes(t) ? 'active' : ''}" onclick="toggleTag('${t}')">${t}</button>`
+    ).join('');
+  }
+
+  window.setRating = function(n) { reviewRating = n; renderStars(); };
+  window.toggleTag = function(t) {
+    const i = reviewTags.indexOf(t);
+    if (i >= 0) reviewTags.splice(i, 1);
+    else reviewTags.push(t);
+    renderTagGroup();
+  };
+
+  window.submitReviewAction = function(registryId) {
+    const comment = document.getElementById('review-comment').value.trim();
+    const r = submitReview(registryId, { rating: reviewRating, tags: reviewTags, comment });
+    if (!r.ok) { alert(r.reason); return; }
+    document.querySelectorAll('div[style*="inset:0"]').forEach(el => el.remove());
+    toast('评价成功，感谢反馈！');
+    setTimeout(render, 600);
+  };
+
+  // ========== 工具 ==========
+  function toast(msg) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  }
+</script>
+</body>
+</html>
