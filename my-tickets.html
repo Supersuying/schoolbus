@@ -37,7 +37,7 @@
   import {
     seedDefaultData, getCurrentUser, getMyRegistries, getShipment,
     requestRefund, listRefunds, submitReview, hasReviewed, getUnreadCount,
-  } from './js/storage.js';
+  } from './js/storage.js?v=12';
   import { guardPage, attachUserBar, renderTabbar } from './js/auth.js';
   import QRCode from 'https://esm.sh/qrcode@1.5.3';
 
@@ -106,6 +106,7 @@
           <div style="font-size:13px;color:#6b7280;line-height:1.8;">
             <div>📅 ${s ? s.departTime : '—'}</div>
             <div>💰 ¥${r.amount.toFixed(2)}</div>
+            ${r.busNo ? `<div>🚌 第 ${r.busNo} 辆车 · ${r.seatNo} 号座</div>` : ''}
             <div>🔖 票号 <span style="font-family:monospace;">${r.id}</span></div>
             ${r.isProxy ? `<div>👨‍👩‍👧 代买 · 实际乘车人: <b>${r.proxyName}</b>${r.proxySid ? ` (${r.proxySid})` : ''}</div>` : ''}
           </div>
@@ -141,6 +142,7 @@
           <div><b>${r.isProxy ? r.proxyName : r.studentName}</b> <span style="color:#9ca3af;">(${r.isProxy ? (r.proxySid||'代买') : r.studentId})</span></div>
           <div style="margin-top:4px;">🚍 ${s ? s.name : ''}</div>
           <div>⏰ ${s ? s.departTime : ''}</div>
+          ${r.busNo ? `<div>🚌 第 ${r.busNo} 辆车 · ${r.seatNo} 号座</div>` : ''}
           <div>🔖 <span style="font-family:monospace;">${r.id}</span></div>
         </div>
         <div style="color:#10b981;font-weight:600;margin:12px 0;">已缴费 · 可以上车</div>
