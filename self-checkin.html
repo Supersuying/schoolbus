@@ -152,7 +152,7 @@
 </div>
 
 <script type="module">
-  import { seedDefaultData, verifyTicket, setRegistryStatus, getAllRegistries } from './js/storage.js?v=11';
+  import { seedDefaultData, verifyTicket, setRegistryStatus, getAllRegistries } from './js/storage.js?v=12';
 
   seedDefaultData();
 
@@ -255,6 +255,7 @@
       document.getElementById('r-detail').innerHTML = `
         <div><b>${r.studentName}</b>  <span style="color:rgba(255,255,255,.5);font-size:15px;">(${r.studentId || '无学号'})</span></div>
         <div style="margin-top:6px;">🚍 ${s.departTime.split(' ')[1]} 发车 → ${s.destination}</div>
+        ${r.busNo ? `<div style="margin-top:4px;">🚌 第 ${r.busNo} 辆车 · ${r.seatNo} 号座</div>` : ''}
         <div style="color:#10b981;margin-top:6px;">已缴费 · 票据有效</div>
       `;
     } else {
