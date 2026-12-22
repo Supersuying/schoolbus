@@ -224,7 +224,6 @@ async function renderTicket() {
     <div class="row"><span class="k">学号</span><span class="v">${currentRegistry.studentId || '-'}</span></div>
     <div class="row"><span class="k">乘车人</span><span class="v">${currentRegistry.studentName}</span></div>
     <div class="row"><span class="k">班次</span><span class="v">${ship.name}</span></div>
-    <div class="row"><span class="k">车号</span><span class="v" style="color:#0369a1;font-weight:600;">${currentRegistry.busNo ? `第 ${currentRegistry.busNo} 辆车 · ${currentRegistry.seatNo} 号座` : '缴费后自动分配'}</span></div>
     <div class="row"><span class="k">发车</span><span class="v">${ship.departTime}</span></div>
     <div class="row"><span class="k">票价</span><span class="v" style="color:#ff6b35;">¥${currentRegistry.amount.toFixed(2)}</span></div>
     <div class="row"><span class="k">状态</span><span class="v"><span class="badge badge-paid">已缴费</span></span></div>
