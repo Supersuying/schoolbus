@@ -50,13 +50,16 @@
       </label>
     </div>
     <div id="proxy-fields" style="display:none;background:#fafafa;padding:12px;border-radius:8px;margin-bottom:12px;">
-      <div class="form-row">
-        <label>实际乘车人姓名 *</label>
-        <input id="f-proxyName" placeholder="如 张三">
+      <div style="font-size:12px;color:#92400e;background:#fef3c7;padding:8px;border-radius:6px;margin-bottom:10px;line-height:1.6;">
+        实际乘车人必须是已在本平台注册过的用户，姓名、学号、手机号需与其注册信息完全一致。
       </div>
       <div class="form-row">
-        <label>实际乘车人学号</label>
-        <input id="f-proxySid" placeholder="如 2024001（可选）">
+        <label>实际乘车人姓名 <span style="color:#ef4444;">*</span></label>
+        <input id="f-proxyName" placeholder="与注册时的姓名一致">
+      </div>
+      <div class="form-row">
+        <label>实际乘车人学号 <span style="color:#ef4444;">*</span></label>
+        <input id="f-proxySid" placeholder="11 位学号" type="tel" maxlength="11">
       </div>
       <div class="form-row">
         <label>实际乘车人手机 <span style="color:#ef4444;">*</span></label>
@@ -90,6 +93,6 @@
 
 <script type="module" src="js/storage.js"></script>
 <script type="module" src="js/pay.js"></script>
-<script type="module" src="js/student.js"></script>
+<script type="module" src="js/student.js?v=10"></script>
 </body>
 </html>
