@@ -44,6 +44,13 @@
   let list = [];
   let refunds = [];
 
+  // 关闭弹窗：向上找到挂在 body 下的遮罩层整体移除，避免只删掉白色卡片、留下半透明黑层
+  window.closeMask = function (el) {
+    let n = el;
+    while (n && n.parentElement && n.parentElement !== document.body) { n = n.parentElement; }
+    if (n && n.parentElement === document.body) { n.remove(); }
+  };
+
   document.addEventListener('DOMContentLoaded', () => {
     seedDefaultData();
     if (!guardPage('student')) return;
@@ -137,7 +144,7 @@
           <div>🔖 <span style="font-family:monospace;">${r.id}</span></div>
         </div>
         <div style="color:#10b981;font-weight:600;margin:12px 0;">已缴费 · 可以上车</div>
-        <button class="btn btn-ghost btn-block" onclick="this.closest('div[style]').remove()" style="margin-top:8px;">关闭</button>
+        <button class="btn btn-ghost btn-block" onclick="closeMask(this)" style="margin-top:8px;">关闭</button>
       </div>
     `;
     document.body.appendChild(mask);
@@ -170,7 +177,7 @@
           <textarea id="refund-reason" rows="3" placeholder="如 行程有变 / 计划取消" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
         </div>
         <div style="display:flex;gap:10px;margin-top:14px;">
-          <button class="btn btn-ghost" style="flex:1;" onclick="this.closest('div[style]').remove()">取消</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="closeMask(this)">取消</button>
           <button class="btn btn-primary" style="flex:1;" onclick="submitRefund('${registryId}')">提交申请</button>
         </div>
       </div>
@@ -216,7 +223,7 @@
           <textarea id="review-comment" rows="3" placeholder="说说本次乘车的感受…" style="width:100%;padding:10px;border:1px solid #e5e7eb;border-radius:8px;font-family:inherit;font-size:14px;"></textarea>
         </div>
         <div style="display:flex;gap:10px;margin-top:14px;">
-          <button class="btn btn-ghost" style="flex:1;" onclick="this.closest('div[style]').remove()">取消</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="closeMask(this)">取消</button>
           <button class="btn btn-primary" style="flex:1;" onclick="submitReviewAction('${registryId}')">提交评价</button>
         </div>
       </div>
