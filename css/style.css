@@ -107,15 +107,26 @@ html, body {
   background-color: #fff;
   color: #111;
   caret-color: #ff6b35;
+  -webkit-forced-color-adjust: none;
+  forced-color-adjust: none;
   transition: border-color .15s;
 }
 .form-row textarea {
   color: #111;
   background-color: #fff;
   caret-color: #ff6b35;
+  -webkit-forced-color-adjust: none;
+  forced-color-adjust: none;
 }
 .form-row input::placeholder, .form-row textarea::placeholder {
   color: #9ca3af;
+}
+@media (prefers-color-scheme: dark) {
+  .form-row input, .form-row select, .form-row textarea {
+    background-color: #fff !important;
+    color: #111 !important;
+  }
+  .form-row input::placeholder, .form-row textarea::placeholder { color: #9ca3af !important; }
 }
 .form-row input:focus, .form-row select:focus {
   outline: none;
