@@ -35,7 +35,11 @@ import {
   deleteLostFound,
   listReviews,
   getReviewStats,
-} from './storage.js';
+  getShipmentBusSeats,
+  getShipmentMaxBuses,
+  getShipmentCapacity,
+  getDispatchSummary,
+} from './storage.js?v=12';
 
 import { guardPage, attachUserBar, renderTabbar } from './auth.js';
 
@@ -58,6 +62,7 @@ function renderAll() {
   renderReviewSummary();
   renderSettings();
   renderShipments();
+  renderDispatch();
   renderRegistries();
   renderRefunds();
   renderFeedback();
@@ -83,6 +88,10 @@ function renderShipments() {
 
   box.innerHTML = list.map(s => {
     const sold = getShipmentSold(s.id);
+    const seats = getShipmentBusSeats(s);
+    const maxBuses = getShipmentMaxBuses(s);
+    const buses = Math.max(1, Math.ceil(sold / seats));
+    const cap = getShipmentCapacity(s);
     const statusText = s.status === 'open' ? '开放售票' : s.status === 'closed' ? '已关闭' : '已发车';
     const statusClass = s.status === 'open' ? 'badge-open' : s.status === 'closed' ? 'badge-closed' : 'badge-departed';
     return `
@@ -92,8 +101,11 @@ function renderShipments() {
           <span class="badge ${statusClass}">${statusText}</span>
         </div>
         <div class="dest">🚍 学校 ➡️ ${s.destination} · ¥${s.price.toFixed(2)}</div>
+        <div style="margin-top:6px;font-size:13px;color:#ff6b35;font-weight:600;">
+          🚌 已缴费 ${sold} 人 → 需派 ${buses} 辆车（每车 ${seats} 座）
+        </div>
         <div class="bottom">
-          <span class="seats">已售 ${sold} / ${s.capacity}（余 ${s.capacity - sold}）</span>
+          <span class="seats">可售上限 ${cap} 座（最多 ${maxBuses} 辆车）</span>
           <span>
             <button class="btn btn-ghost" style="padding:4px 10px;font-size:12px;margin-right:4px;" onclick='openShipmentForm(${JSON.stringify(s)})'>编辑</button>
             ${s.status === 'open'
@@ -133,7 +145,8 @@ function openShipmentForm(shipment) {
     }
     document.getElementById('m-time').value  = shipment.departTime;
     document.getElementById('m-price').value = shipment.price;
-    document.getElementById('m-cap').value   = shipment.capacity;
+    document.getElementById('m-bus-seats').value = getShipmentBusSeats(shipment);
+    document.getElementById('m-max-buses').value = getShipmentMaxBuses(shipment);
   } else {
     document.getElementById('modal-title').textContent = '新增班次';
     document.getElementById('m-id').value = '';
@@ -143,7 +156,8 @@ function openShipmentForm(shipment) {
     const d = new Date(); d.setDate(d.getDate() + 1);
     document.getElementById('m-time').value = `${d.toISOString().slice(0,10)} 07:30`;
     document.getElementById('m-price').value = 5;
-    document.getElementById('m-cap').value   = 45;
+    document.getElementById('m-bus-seats').value = 45;
+    document.getElementById('m-max-buses').value = 10;
   }
 }
 
@@ -158,17 +172,25 @@ function saveShipment() {
     : destSel;
   const time  = document.getElementById('m-time').value.trim();
   const price = Number(document.getElementById('m-price').value);
-  const cap   = Number(document.getElementById('m-cap').value);
+  const seats = Number(document.getElementById('m-bus-seats').value);
+  const maxBuses = Number(document.getElementById('m-max-buses').value);
 
   if (!dest)  { toast('请填写目的地'); return; }
   if (!time)  { toast('请填写发车时间'); return; }
   if (isNaN(price) || price <= 0) { toast('票价不合法'); return; }
-  if (isNaN(cap)   || cap <= 0)   { toast('座位数不合法'); return; }
+  if (isNaN(seats) || seats <= 0 || seats > 200) { toast('每车座位数不合法（1~200）'); return; }
+  if (isNaN(maxBuses) || maxBuses < 1 || maxBuses > 50) { toast('最多派车数不合法（1~50）'); return; }
 
+  // 有票已售时不允许把上限调到低于已缴费人数
   if (id) {
-    updateShipment(id, { destination: dest, departTime: time, price, capacity: cap, campus });
+    const sold = getShipmentSold(id);
+    if (sold > seats * maxBuses) {
+      toast(`已缴费 ${sold} 人，超过新的上限 ${seats * maxBuses} 座`);
+      return;
+    }
+    updateShipment(id, { destination: dest, departTime: time, price, busSeats: seats, maxBuses, capacity: seats, campus });
   } else {
-    addShipment({ destination: dest, departTime: time, price, capacity: cap, campus });
+    addShipment({ destination: dest, departTime: time, price, busSeats: seats, maxBuses, capacity: seats, campus });
   }
   closeModal();
   renderAll();
@@ -185,6 +207,60 @@ function deleteShipmentConfirm(id) {
   if (!confirm(`确认删除班次 "${s.departTime} → ${s.destination}"？\n该班次下未乘车的报名将被取消。`)) return;
   deleteShipment(id);
   renderAll();
+}
+
+// ========== 派车单 ==========
+function renderDispatch() {
+  const box = document.getElementById('dispatch-list');
+  if (!box) return;
+  const list = getDispatchSummary();
+  if (list.length === 0) {
+    box.innerHTML = '<div class="empty"><div class="ico">🚌</div>暂无班次</div>';
+    return;
+  }
+  box.innerHTML = `
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr>
+          <th>发车时间</th><th>目的地</th><th>已缴费</th><th>需派车</th><th>末车人数</th><th>空座</th>
+        </tr></thead>
+        <tbody>
+          ${list.map(d => `
+            <tr>
+              <td style="font-size:12px;">${esc(d.shipment.departTime)}</td>
+              <td>${esc(d.shipment.destination)}</td>
+              <td><b style="color:#ff6b35;">${d.paid}</b> 人</td>
+              <td><b>${d.buses}</b> 辆 <span style="color:#9ca3af;font-size:11px;">（上限 ${d.maxBuses} 辆）</span></td>
+              <td>${d.lastBusLoad} 人</td>
+              <td>${d.emptySeats}</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    <div style="font-size:11px;color:#9ca3af;margin-top:8px;">
+      计算方式：需派车数 = 已缴费人数 ÷ 每车座位数（向上取整）；已缴费人数涨上去自动加车，退票后自动减少。
+    </div>
+  `;
+}
+
+function copyDispatch() {
+  const list = getDispatchSummary();
+  if (list.length === 0) { toast('暂无班次'); return; }
+  const today = new Date().toLocaleDateString('zh-CN');
+  let txt = `山东外事职业大学 班车派车单（${today}）\n`;
+  list.forEach(d => {
+    const parts = String(d.shipment.departTime).split(' ');
+    txt += `${parts[0]} ${parts[1]} 学校→${d.shipment.destination}：已缴费 ${d.paid} 人，需派 ${d.buses} 辆车（每车 ${d.seats} 座），末车 ${d.lastBusLoad} 人\n`;
+  });
+  txt += `\n说明：车辆数按已缴费人数核定，退票会自动减少人数。`;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt)
+      .then(() => toast('已复制，可直接发给公交公司'))
+      .catch(() => prompt('复制下面内容发给公交公司：', txt));
+  } else {
+    prompt('复制下面内容发给公交公司：', txt);
+  }
 }
 
 // ========== 报名列表 ==========
@@ -214,7 +290,9 @@ function renderRegistries() {
               <tr>
                 <td style="font-family:monospace;font-size:12px;">${r.id}</td>
                 <td>${r.studentName}<div style="color:#9ca3af;font-size:11px;">${r.grade || ''}${r.phone ? ' · '+r.phone : ''}</div></td>
-                <td style="font-size:12px;">${s ? s.departTime+'<br>→ '+s.destination : '已删除'}</td>
+                <td style="font-size:12px;">${s ? s.departTime+'<br>→ '+s.destination : '已删除'}
+                  ${r.busNo ? `<div style="color:#0369a1;">第 ${r.busNo} 辆车 · ${r.seatNo} 号座</div>` : ''}
+                </td>
                 <td>¥${r.amount.toFixed(0)}</td>
                 <td><span class="badge ${sl.cls}">${sl.text}</span></td>
                 <td>
@@ -685,6 +763,7 @@ window.closeModal          = closeModal;
 window.saveShipment        = saveShipment;
 window.toggleShipment      = toggleShipment;
 window.deleteShipmentConfirm = deleteShipmentConfirm;
+window.copyDispatch        = copyDispatch;
 window.openStatusModal     = openStatusModal;
 window.closeStatusModal    = closeStatusModal;
 window.applyStatus         = applyStatus;
