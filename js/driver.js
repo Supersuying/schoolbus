@@ -11,7 +11,7 @@ import {
   setRegistryStatus,
   getAllRegistries,
   getShipment,
-} from './storage.js';
+} from './storage.js?v=12';
 
 let stream = null;
 let scanning = false;
@@ -113,6 +113,7 @@ function showResult(result) {
     detailEl.innerHTML = `
       <div><b>姓名：</b>${r.studentName}</div>
       <div><b>班次：</b>${s.name}</div>
+      <div><b>车号：</b>${r.busNo ? `第 ${r.busNo} 辆车 · ${r.seatNo} 号座` : '—'}</div>
       <div><b>发车：</b>${s.departTime}</div>
       <div><b>票价：</b>¥${r.amount.toFixed(2)} <span class="badge badge-paid">已缴费</span></div>
       <div><b>票据号：</b>${r.id}</div>
