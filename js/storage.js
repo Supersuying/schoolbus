@@ -230,6 +230,44 @@ export function getUser(userId) {
 }
 
 /**
+ * 校验代买的实际乘车人是否为本平台已注册用户
+ * 需要 学号 + 姓名 + 手机号 与注册信息完全一致
+ */
+export function verifyPassenger(payload) {
+  const sid   = String(payload.studentId || '').replace(/\s/g, '');
+  const name  = String(payload.name || '').trim();
+  const phone = String(payload.phone || '').replace(/\s/g, '');
+
+  if (!sid || !name || !phone) {
+    return { ok: false, reason: '请完整填写实际乘车人的学号、姓名和手机号' };
+  }
+
+  const users = _read().users;
+  const u = users.find(x => x.studentId === sid || x.login === sid);
+  if (!u) {
+    return { ok: false, reason: '该学号尚未注册，请让对方先注册账号后再代买' };
+  }
+  if (u.role !== 'student') {
+    return { ok: false, reason: '该学号不是学生账号，无法作为乘车人' };
+  }
+  if (String(u.name || '').trim() !== name) {
+    return { ok: false, reason: '姓名与该学号的注册信息不一致' };
+  }
+  const regPhone = String(u.phone || '').replace(/\s/g, '');
+  if (!regPhone) {
+    return { ok: false, reason: '该乘车人未登记手机号，请联系管理员补充' };
+  }
+  if (regPhone !== phone) {
+    return { ok: false, reason: '手机号与该学号的注册信息不一致' };
+  }
+  const current = getCurrentUser();
+  if (current && u.id === current.id) {
+    return { ok: false, reason: '不能给自己代买，请直接购票' };
+  }
+  return { ok: true, user: { id: u.id, login: u.login, name: u.name, studentId: u.studentId, phone: regPhone } };
+}
+
+/**
  * 修改用户角色（仅 superadmin 可调用）
  * @param {string} userId
  * @param {'student'|'admin'} newRole 不允许把别人改成 superadmin
@@ -368,6 +406,7 @@ export function createRegistry(payload) {
     amount:      shipment.price,
     status:      'pending',
     isProxy:     !!payload.isProxy,                 // 是否家长代买
+    isProxy:     !!payload.isProxy,
     proxyName:   (payload.proxyName || '').trim(),  // 实际乘车人姓名
     proxySid:    (payload.proxySid || '').trim(),   // 实际乘车人学号
     proxyPhone:  (payload.proxyPhone || '').trim(), // 实际乘车人手机
