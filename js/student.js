@@ -14,7 +14,9 @@ import {
   getUnreadCount,
   checkUpcomingReminders,
   verifyPassenger,
-} from './storage.js?v=10';
+  getShipmentBusSeats,
+  getShipmentCapacity,
+} from './storage.js?v=12';
 
 import { pay } from './pay.js';
 import { guardPage, attachUserBar, renderTabbar } from './auth.js';
@@ -66,7 +68,10 @@ function renderShipments() {
 
   box.innerHTML = list.map(s => {
     const sold = getShipmentSold(s.id);
-    const remaining = Math.max(0, s.capacity - sold);
+    const seats = getShipmentBusSeats(s);
+    const cap = getShipmentCapacity(s);
+    const remaining = Math.max(0, cap - sold);
+    const buses = Math.max(1, Math.ceil(sold / seats));
     const full = remaining === 0 || s.status !== 'open';
     const statusBadge = s.status === 'open' ? `<span class="badge badge-open">开放售票</span>`
                       : s.status === 'closed' ? `<span class="badge badge-closed">已关闭</span>`
@@ -81,7 +86,7 @@ function renderShipments() {
         <div class="dest">🚍 学校 ➡️ ${s.destination}</div>
         <div class="bottom">
           <span class="price">¥${s.price.toFixed(2)}</span>
-          <span class="seats">余座 ${remaining} / ${s.capacity}</span>
+          <span class="seats">已售 ${sold} 人 · 预计 ${buses} 辆车 · 满员自动加车</span>
         </div>
       </div>
     `;
@@ -222,6 +227,7 @@ async function renderTicket() {
     <div class="row"><span class="k">学号</span><span class="v">${currentRegistry.studentId || '-'}</span></div>
     <div class="row"><span class="k">乘车人</span><span class="v">${currentRegistry.studentName}</span></div>
     <div class="row"><span class="k">班次</span><span class="v">${ship.name}</span></div>
+    <div class="row"><span class="k">车号</span><span class="v" style="color:#0369a1;font-weight:600;">${currentRegistry.busNo ? `第 ${currentRegistry.busNo} 辆车 · ${currentRegistry.seatNo} 号座` : '缴费后自动分配'}</span></div>
     <div class="row"><span class="k">发车</span><span class="v">${ship.departTime}</span></div>
     <div class="row"><span class="k">票价</span><span class="v" style="color:#ff6b35;">¥${currentRegistry.amount.toFixed(2)}</span></div>
     <div class="row"><span class="k">状态</span><span class="v"><span class="badge badge-paid">已缴费</span></span></div>
