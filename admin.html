@@ -96,7 +96,8 @@
     <h3 style="display:flex;justify-content:space-between;align-items:center;">
       报名记录
       <div>
-        <button class="btn btn-accent" style="padding:6px 12px;font-size:13px;margin-right:6px;" onclick="exportCsv()">导出CSV</button>
+        <button class="btn btn-primary" style="padding:6px 12px;font-size:13px;margin-right:6px;" onclick="exportPassengers()">导出乘车人名单</button>
+        <button class="btn btn-accent"  style="padding:6px 12px;font-size:13px;margin-right:6px;" onclick="exportCsv()">导出全部记录</button>
         <button class="btn btn-ghost"   style="padding:6px 12px;font-size:13px;" onclick="exportJson()">导出JSON</button>
       </div>
     </h3>
@@ -210,6 +211,6 @@
 </div>
 
 <script type="module" src="js/storage.js?v=12"></script>
-<script type="module" src="js/admin.js"></script>
+<script type="module" src="js/admin.js?v=13"></script>
 </body>
 </html>
