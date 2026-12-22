@@ -50,6 +50,23 @@
     .link-row { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
     .link-row a { color: #ff6b35; text-decoration: none; font-weight: 600; }
     .link-row a.plain { color: #6b7280; font-weight: 400; }
+
+    /* 禁止安卓微信/iOS 深色模式强制改写颜色，避免输入文字变透明 */
+    html, body, .card, .inp, .echo, label {
+      -webkit-forced-color-adjust: none;
+      forced-color-adjust: none;
+    }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #f5f6fa !important; color: #1f2937 !important; }
+      .wrap { background: linear-gradient(135deg, #ff6b35 0%, #f7931e 100%) !important; }
+      .card { background: #fff !important; }
+      h1 { color: #1f2937 !important; }
+      label { color: #6b7280 !important; }
+      .subtitle { color: #9ca3af !important; }
+      .inp { background: #fff !important; background-color: #fff !important; color: #111 !important; border-color: #e5e7eb !important; }
+      .link-row a.plain { color: #6b7280 !important; }
+    }
+    .echo { font-size: 12px; color: #ff6b35; margin: 6px 2px 0; min-height: 16px; font-weight: 500; }
   </style>
 </head>
 <body>
@@ -62,15 +79,19 @@
     <div class="field">
       <label for="f-login">账号（11 位学号）</label>
       <input class="inp" id="f-login" type="text" inputmode="numeric" placeholder="请输入 11 位账号"
-             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             oninput="echoAcc()" onkeyup="echoAcc()" onchange="echoAcc()">
+      <div class="echo" id="acc-echo">等待输入…</div>
     </div>
 
     <div class="field">
       <label for="f-pwd">密码</label>
       <div class="pwd-wrap">
-        <input class="inp" id="f-pwd" type="password" placeholder="8~16 位密码" autocomplete="off">
+        <input class="inp" id="f-pwd" type="password" placeholder="8~16 位密码" autocomplete="off"
+               oninput="echoPwd()" onkeyup="echoPwd()" onchange="echoPwd()">
         <button class="eye" id="eye-btn" onclick="togglePwd()">显示</button>
       </div>
+      <div class="echo" id="pwd-echo">等待输入…</div>
     </div>
 
     <div class="err" id="err-tip"></div>
@@ -85,6 +106,21 @@
 </div>
 
 <script>
+  function echoAcc() {
+    var v = val('f-login');
+    document.getElementById('acc-echo').textContent = v.length
+      ? ('已输入 ' + v.length + ' 位：' + v)
+      : '等待输入…';
+  }
+  function echoPwd() {
+    var v = val('f-pwd');
+    document.getElementById('pwd-echo').textContent = v.length
+      ? ('已输入 ' + v.length + ' 位')
+      : '等待输入…';
+  }
+  window.echoAcc = echoAcc;
+  window.echoPwd = echoPwd;
+
   function togglePwd() {
     var p = document.getElementById('f-pwd');
     var b = document.getElementById('eye-btn');
