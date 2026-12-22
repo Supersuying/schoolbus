@@ -44,6 +44,20 @@
 
     /* ===== 提示 ===== */
     .hint { text-align: center; margin-top: 20px; font-size: 22px; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.8); }
+
+    /* ===== 手动输入票号（备用） ===== */
+    .manual-box { display: flex; gap: 8px; justify-content: center; margin-top: 16px; padding: 0 16px; }
+    .manual-box input {
+      flex: 0 1 300px; height: 46px; padding: 0 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.12);
+      color: #fff; font-size: 16px; outline: none;
+    }
+    .manual-box input::placeholder { color: rgba(255,255,255,.55); }
+    .manual-box button {
+      height: 46px; padding: 0 22px; border: none; border-radius: 8px;
+      background: #ff6b35; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;
+    }
+    .manual-box button:active { background: #e55a2b; }
     .hint small { display: block; font-size: 14px; color: rgba(255,255,255,.6); margin-top: 6px; }
 
     /* ===== 顶部状态栏 ===== */
@@ -116,6 +130,12 @@
     <small>二维码保持明亮 · 距离屏幕 20~30cm</small>
   </div>
 
+  <!-- 备用：摄像头不可用时手动输入票号 -->
+  <div class="manual-box">
+    <input id="manual-input" type="text" placeholder="摄像头不可用时，手动输入票号" maxlength="20">
+    <button onclick="manualCheck()">核验</button>
+  </div>
+
   <!-- 管理员快捷操作 -->
   <div class="admin-panel">
     <button onclick="location.href='login.html'">🔑 登录/切换</button>
@@ -132,7 +152,7 @@
 </div>
 
 <script type="module">
-  import { seedDefaultData, verifyTicket, setRegistryStatus, getAllRegistries } from './js/storage.js';
+  import { seedDefaultData, verifyTicket, setRegistryStatus, getAllRegistries } from './js/storage.js?v=11';
 
   seedDefaultData();
 
@@ -203,6 +223,21 @@
 
   // ========== 处理扫到的票据 ==========
   let resultTimer = null;
+
+  // 摄像头不可用时，手动输入票号核验
+  window.manualCheck = function () {
+    const el = document.getElementById('manual-input');
+    const v = (el.value || '').trim().toUpperCase();
+    if (!v) { el.focus(); return; }
+    handleScan(v);
+    el.value = '';
+  };
+  document.addEventListener('DOMContentLoaded', function () {
+    const el = document.getElementById('manual-input');
+    if (el) {
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') window.manualCheck(); });
+    }
+  });
 
   function handleScan(ticketId) {
     const result = verifyTicket(ticketId);
