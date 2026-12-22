@@ -13,7 +13,8 @@ import {
   getCurrentUser,
   getUnreadCount,
   checkUpcomingReminders,
-} from './storage.js';
+  verifyPassenger,
+} from './storage.js?v=10';
 
 import { pay } from './pay.js';
 import { guardPage, attachUserBar, renderTabbar } from './auth.js';
@@ -145,18 +146,31 @@ async function onPurchase() {
 
   // 家长代买
   const isProxy = document.getElementById('f-isProxy').checked;
+  let proxyUser = null;
   const proxyName  = isProxy ? document.getElementById('f-proxyName').value.trim() : '';
-  const proxySid   = isProxy ? document.getElementById('f-proxySid').value.trim() : '';
-  const proxyPhone = isProxy ? document.getElementById('f-proxyPhone').value.trim() : '';
+  const proxySid   = isProxy ? document.getElementById('f-proxySid').value.replace(/\s/g, '') : '';
+  const proxyPhone = isProxy ? document.getElementById('f-proxyPhone').value.replace(/\s/g, '') : '';
   if (isProxy) {
     if (!proxyName)                  { toast('请填写实际乘车人姓名'); return; }
+    if (!proxySid)                   { toast('请填写实际乘车人学号'); return; }
+    if (!/^\d{11}$/.test(proxySid))  { toast('实际乘车人学号必须为 11 位数字'); return; }
     if (!proxyPhone)                 { toast('请填写实际乘车人手机号'); return; }
     if (!/^\d{11}$/.test(proxyPhone)){ toast('实际乘车人手机号必须为 11 位'); return; }
+
+    // 必须是本平台已注册用户，且姓名/学号/手机号三者一致
+    const vp = verifyPassenger({ studentId: proxySid, name: proxyName, phone: proxyPhone });
+    if (!vp.ok) { toast(vp.reason); return; }
+    proxyUser = vp.user;
   }
 
   try {
     const reg = createRegistry({
-      studentName: name, phone, grade,
+      // 代买时，票据归属实际乘车人，核验时显示的是乘车人信息
+      studentName: proxyUser ? proxyUser.name : name,
+      studentId:   proxyUser ? proxyUser.studentId : undefined,
+      userId:      proxyUser ? proxyUser.id : undefined,
+      phone:       proxyUser ? proxyPhone : phone,
+      grade,
       shipmentId: selectedShipment.id,
       isProxy, proxyName, proxySid, proxyPhone,
     });
