@@ -6,7 +6,7 @@
  */
 
 import {
-  seedDefaultShipments,
+  seedDefaultData,
   verifyTicket,
   setRegistryStatus,
   getAllRegistries,
@@ -18,7 +18,7 @@ let scanning = false;
 let detector = null;
 
 document.addEventListener('DOMContentLoaded', () => {
-  seedDefaultShipments();
+  seedDefaultData();
 
   document.getElementById('btn-start').onclick  = startScan;
   document.getElementById('btn-stop').onclick   = stopScan;
