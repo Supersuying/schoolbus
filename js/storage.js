@@ -91,13 +91,33 @@ export function seedDefaultData() {
   if (data.shipments.length === 0) {
     const baseDate = _tomorrowStr();
     data.shipments = [
-      { id: 'S001', name: '学校→乳山站',    destination: '乳山站',    departTime: `${baseDate} 07:30`, price: 5, capacity: 45, status: 'open' },
-      { id: 'S002', name: '学校→乳山南站',  destination: '乳山南站',  departTime: `${baseDate} 08:00`, price: 5, capacity: 45, status: 'open' },
-      { id: 'S003', name: '学校→乳山站',    destination: '乳山站',    departTime: `${baseDate} 13:30`, price: 5, capacity: 45, status: 'open' },
-      { id: 'S004', name: '学校→乳山南站',  destination: '乳山南站',  departTime: `${baseDate} 14:00`, price: 5, capacity: 45, status: 'open' },
+      { id: 'S001', name: '学校→乳山站',    destination: '乳山站',    departTime: `${baseDate} 07:30`, price: 5, busSeats: 45, maxBuses: 10, capacity: 45, status: 'open' },
+      { id: 'S002', name: '学校→乳山南站',  destination: '乳山南站',  departTime: `${baseDate} 08:00`, price: 5, busSeats: 45, maxBuses: 10, capacity: 45, status: 'open' },
+      { id: 'S003', name: '学校→乳山站',    destination: '乳山站',    departTime: `${baseDate} 13:30`, price: 5, busSeats: 45, maxBuses: 10, capacity: 45, status: 'open' },
+      { id: 'S004', name: '学校→乳山南站',  destination: '乳山南站',  departTime: `${baseDate} 14:00`, price: 5, busSeats: 45, maxBuses: 10, capacity: 45, status: 'open' },
     ];
     changed = true;
   }
+
+  // 历史票据补齐车号 / 座位号（多车派车用）
+  data.shipments.forEach(s => {
+    const seats = getShipmentBusSeats(s);
+    const usedSeq = new Set(
+      data.registries.filter(r => r.shipmentId === s.id && r.seatSeq).map(r => r.seatSeq)
+    );
+    const need = data.registries
+      .filter(r => r.shipmentId === s.id && (r.status === 'paid' || r.status === 'used') && !r.seatSeq)
+      .sort((a, b) => (a.paidAt || a.createdAt || 0) - (b.paidAt || b.createdAt || 0));
+    need.forEach(r => {
+      let seq = 1;
+      while (usedSeq.has(seq)) seq++;
+      usedSeq.add(seq);
+      r.seatSeq = seq;
+      r.busNo   = Math.ceil(seq / seats);
+      r.seatNo  = ((seq - 1) % seats) + 1;
+      changed = true;
+    });
+  });
 
   if (changed) _write(data);
 }
@@ -315,13 +335,46 @@ export function deleteUser(userId) {
 }
 
 // ===================== 班次 CRUD =====================
+// —— 多车派送模型 ——
+// 一个班次 = 一个发车时刻，可派 1~N 辆车（默认每车 45 座）
+//   每车座位数  busSeats
+//   最多派车数  maxBuses   ← 售票上限 = busSeats × maxBuses
+//   实际需派车  ceil(已缴费人数 / busSeats)，人数涨上去自动加车，无需管理员操作
+
+export const DEFAULT_BUS_SEATS = 45;
+export const DEFAULT_MAX_BUSES = 10;
+
+/** 每车座位数（兼容旧数据：旧字段 capacity 即单车座位数） */
+export function getShipmentBusSeats(s) {
+  if (!s) return DEFAULT_BUS_SEATS;
+  return Number(s.busSeats) || Number(s.capacity) || DEFAULT_BUS_SEATS;
+}
+
+/** 最多可派几辆车 */
+export function getShipmentMaxBuses(s) {
+  if (!s) return DEFAULT_MAX_BUSES;
+  return Number(s.maxBuses) || DEFAULT_MAX_BUSES;
+}
+
+/** 售票上限（= 每车座位 × 最多派车数） */
+export function getShipmentCapacity(s) {
+  return getShipmentBusSeats(s) * getShipmentMaxBuses(s);
+}
+
+/** 当前需要派几辆车（至少 1 辆） */
+export function getShipmentBuses(s, paidCount) {
+  const seats = getShipmentBusSeats(s);
+  const n = paidCount === undefined ? getShipmentSold(s.id) : paidCount;
+  return Math.max(1, Math.ceil(n / seats));
+}
+
 export function listShipments(filter = {}) {
   const data = _read();
   let list = data.shipments.slice();
   if (filter.status)        list = list.filter(s => s.status === filter.status);
   if (filter.destination)   list = list.filter(s => s.destination.includes(filter.destination));
   if (filter.available) {
-    list = list.filter(s => s.status === 'open' && getShipmentSold(s.id) < s.capacity);
+    list = list.filter(s => s.status === 'open' && getShipmentSold(s.id) < getShipmentCapacity(s));
   }
   list.sort((a, b) => a.departTime.localeCompare(b.departTime));
   return list;
@@ -340,13 +393,17 @@ export function getShipmentSold(shipmentId) {
 export function addShipment(payload) {
   const data = _read();
   const id = 'S' + (data.shipments.length + 1).toString().padStart(3, '0');
+  const busSeats = Number(payload.busSeats) || Number(payload.capacity) || DEFAULT_BUS_SEATS;
+  const maxBuses = Number(payload.maxBuses) || DEFAULT_MAX_BUSES;
   const s = {
     id,
     name: payload.name || `学校→${payload.destination}`,
     destination: payload.destination,
     departTime: payload.departTime,
     price: Number(payload.price) || 5,
-    capacity: Number(payload.capacity) || 45,
+    busSeats,
+    maxBuses,
+    capacity: busSeats,
     campus: payload.campus || data.settings.campuses[0] || '主校区',
     status: 'open',
   };
@@ -385,7 +442,10 @@ export function createRegistry(payload) {
   if (shipment.status !== 'open') throw new Error('班次未开放');
 
   const sold = getShipmentSold(shipment.id);
-  if (sold >= shipment.capacity) throw new Error('该班次已售罄');
+  const maxSeats = getShipmentCapacity(shipment);
+  if (sold >= maxSeats) {
+    throw new Error(`该班次已达派车上限（${getShipmentMaxBuses(shipment)} 辆车 × ${getShipmentBusSeats(shipment)} 座），请联系管理员增加车辆`);
+  }
 
   const id = 'T' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
 
@@ -406,7 +466,6 @@ export function createRegistry(payload) {
     amount:      shipment.price,
     status:      'pending',
     isProxy:     !!payload.isProxy,                 // 是否家长代买
-    isProxy:     !!payload.isProxy,
     proxyName:   (payload.proxyName || '').trim(),  // 实际乘车人姓名
     proxySid:    (payload.proxySid || '').trim(),   // 实际乘车人学号
     proxyPhone:  (payload.proxyPhone || '').trim(), // 实际乘车人手机
@@ -454,6 +513,26 @@ export function setRegistryStatus(id, status) {
   if (status === 'paid')     r.paidAt = Date.now();
   if (status === 'used')     r.usedAt = Date.now();
   if (status === 'refunded') r.refundedAt = Date.now();
+
+  // 缴费成功 → 分配车号与座位（人数超过一车自动排到下一辆车）
+  if (status === 'paid' && !r.seatSeq) {
+    const ship = data.shipments.find(s => s.id === r.shipmentId);
+    if (ship) {
+      const seats = getShipmentBusSeats(ship);
+      const usedSeq = new Set(
+        data.registries
+          .filter(x => x.id !== r.id && x.shipmentId === r.shipmentId
+            && (x.status === 'paid' || x.status === 'used') && x.seatSeq)
+          .map(x => x.seatSeq)
+      );
+      let seq = 1;
+      while (usedSeq.has(seq)) seq++;
+      r.seatSeq = seq;
+      r.busNo   = Math.ceil(seq / seats);
+      r.seatNo  = ((seq - 1) % seats) + 1;
+    }
+  }
+
   _write(data);
 
   // 状态变化时给学生发消息
@@ -501,7 +580,14 @@ export function getStats() {
   const perShipment = ships.map(s => {
     const sold  = getShipmentSold(s.id);
     const used  = all.filter(r => r.shipmentId === s.id && r.status === 'used').length;
-    return { shipment: s, sold, used, remaining: Math.max(0, s.capacity - sold) };
+    const seats = getShipmentBusSeats(s);
+    const buses = Math.max(1, Math.ceil(sold / seats));
+    return {
+      shipment: s, sold, used,
+      seats, buses,
+      capacity: getShipmentCapacity(s),
+      remaining: Math.max(0, getShipmentCapacity(s) - sold),
+    };
   });
 
   return {
@@ -509,6 +595,30 @@ export function getStats() {
     shipmentCount: ships.length,
     perShipment,
   };
+}
+
+/**
+ * 派车汇总（给公交公司 / 学校看的派车单）
+ * 每个班次：已缴费人数 → 需要派几辆车、末车坐几人、余座多少
+ */
+export function getDispatchSummary() {
+  const all = getAllRegistries();
+  return listShipments().map(s => {
+    const seats = getShipmentBusSeats(s);
+    const maxBuses = getShipmentMaxBuses(s);
+    const paid = all.filter(r => r.shipmentId === s.id && (r.status === 'paid' || r.status === 'used')).length;
+    const used = all.filter(r => r.shipmentId === s.id && r.status === 'used').length;
+    const pending = all.filter(r => r.shipmentId === s.id && r.status === 'pending').length;
+    const buses = Math.max(1, Math.ceil(paid / seats));
+    return {
+      shipment: s,
+      seats, maxBuses, paid, used, pending, buses,
+      capacity: seats * maxBuses,
+      lastBusLoad: paid === 0 ? 0 : paid - (buses - 1) * seats,
+      emptySeats: buses * seats - paid,
+      full: paid >= seats * maxBuses,
+    };
+  });
 }
 
 // ===================== 运维 =====================
