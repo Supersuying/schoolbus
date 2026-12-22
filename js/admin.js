@@ -102,7 +102,7 @@ function renderShipments() {
         </div>
         <div class="dest">🚍 学校 ➡️ ${s.destination} · ¥${s.price.toFixed(2)}</div>
         <div style="margin-top:6px;font-size:13px;color:#ff6b35;font-weight:600;">
-          🚌 已缴费 ${sold} 人 → 需派 ${buses} 辆车（每车 ${seats} 座）
+          🚌 已缴费 ${sold} 人 → 最终需派 ${buses} 辆车接学生（每车 ${seats} 座）
         </div>
         <div class="bottom">
           <span class="seats">可售上限 ${cap} 座（最多 ${maxBuses} 辆车）</span>
@@ -218,7 +218,12 @@ function renderDispatch() {
     box.innerHTML = '<div class="empty"><div class="ico">🚌</div>暂无班次</div>';
     return;
   }
+  const totalPaid  = list.reduce((n, d) => n + d.paid, 0);
+  const totalBuses = list.reduce((n, d) => n + d.buses, 0);
   box.innerHTML = `
+    <div style="margin-bottom:10px;padding:10px 12px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;font-size:13px;color:#9a3412;">
+      📊 合计已缴费 <b>${totalPaid}</b> 人 · 最终需派 <b style="font-size:16px;">${totalBuses}</b> 辆车去接学生
+    </div>
     <div style="overflow-x:auto;">
       <table>
         <thead><tr>
