@@ -337,25 +337,62 @@ function applyStatus(status) {
 }
 
 // ========== 导出 ==========
+const STATUS_TEXT = { pending:'待缴费', paid:'已缴费', cancelled:'已取消', used:'已乘车', refunded:'已退票' };
+
+function _csv(header, rows) {
+  return '\uFEFF' + [header, ...rows].map(row => row.map(v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`).join(',')).join('\n');
+}
+
+function _time(ts) { return ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : ''; }
+
+/** 全部报名记录（含待缴费 / 已取消） */
 function exportCsv() {
-  const all = getAllRegistries();
-  const header = ['票号','姓名','手机','年级','班次ID','班次名称','发车时间','票价','状态','创建时间','缴费时间','乘车时间'];
-  const statusMap = { pending:'待缴费', paid:'已缴费', cancelled:'已取消', used:'已乘车' };
+  const all = getAllRegistries().slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  const header = ['票号','姓名','学号','手机','年级/班级','班次ID','目的地','发车时间','车号','座位号','票价','状态','是否代买','实际乘车人','创建时间','缴费时间','乘车时间'];
   const rows = all.map(r => {
     const s = getShipment(r.shipmentId) || {};
     return [
-      r.id, r.studentName, r.phone, r.grade,
-      s.id || '', (s.name || '')+' → '+(s.destination || ''),
-      s.departTime || '', r.amount.toFixed(2),
-      statusMap[r.status] || r.status,
-      r.createdAt ? new Date(r.createdAt).toLocaleString() : '',
-      r.paidAt    ? new Date(r.paidAt).toLocaleString()    : '',
-      r.usedAt    ? new Date(r.usedAt).toLocaleString()    : '',
+      r.id, r.studentName, r.studentId, r.phone, r.grade,
+      s.id || '', s.destination || '', s.departTime || '',
+      r.busNo ? `第${r.busNo}辆` : '', r.seatNo || '',
+      r.amount.toFixed(2), STATUS_TEXT[r.status] || r.status,
+      r.isProxy ? '是' : '否',
+      r.isProxy ? `${r.proxyName}${r.proxySid ? '(' + r.proxySid + ')' : ''}` : '',
+      _time(r.createdAt), _time(r.paidAt), _time(r.usedAt),
     ];
   });
-  const csv = '\uFEFF' + [header, ...rows].map(row => row.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
-  downloadBlob(csv, 'bus-registries.csv', 'text/csv;charset=utf-8');
-  toast('CSV 已导出');
+  downloadBlob(_csv(header, rows), 'bus-registries.csv', 'text/csv;charset=utf-8');
+  toast('全部报名记录已导出');
+}
+
+/** 乘车人名单（只含已缴费 / 已乘车，按班次 + 车号 + 座位排序，可交司机点名） */
+function exportPassengers() {
+  const list = getAllRegistries()
+    .filter(r => r.status === 'paid' || r.status === 'used')
+    .sort((a, b) => {
+      const sa = getShipment(a.shipmentId) || {}, sb = getShipment(b.shipmentId) || {};
+      return String(sa.departTime || '').localeCompare(String(sb.departTime || ''))
+        || (a.busNo || 0) - (b.busNo || 0)
+        || (a.seatNo || 0) - (b.seatNo || 0);
+    });
+
+  if (list.length === 0) { toast('暂无已缴费的乘车人'); return; }
+
+  const header = ['序号','班次发车时间','目的地','车号','座位号','姓名','学号','手机','年级/班级','票价','状态','是否代买','核验时间'];
+  const rows = list.map((r, i) => {
+    const s = getShipment(r.shipmentId) || {};
+    return [
+      i + 1, s.departTime || '', s.destination || '',
+      r.busNo ? `第${r.busNo}辆` : '未分配', r.seatNo || '',
+      r.studentName, r.studentId, r.phone, r.grade,
+      r.amount.toFixed(2), STATUS_TEXT[r.status] || r.status,
+      r.isProxy ? `是（代买人: ${r.proxyName || ''}）` : '否',
+      _time(r.usedAt),
+    ];
+  });
+  const d = new Date().toISOString().slice(0, 10);
+  downloadBlob(_csv(header, rows), `乘车人名单-${d}.csv`, 'text/csv;charset=utf-8');
+  toast(`已导出 ${list.length} 位乘车人`);
 }
 
 function exportJson() {
@@ -773,6 +810,7 @@ window.openStatusModal     = openStatusModal;
 window.closeStatusModal    = closeStatusModal;
 window.applyStatus         = applyStatus;
 window.exportCsv           = exportCsv;
+window.exportPassengers    = exportPassengers;
 window.exportJson          = exportJson;
 window.resetAllData        = resetAllData;
 window.promoteUser         = promoteUser;
